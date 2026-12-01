@@ -196,16 +196,18 @@ body.discreet .bar-fill{color:rgba(255,255,255,.30) !important}
      <div id="cartoes-box" style="display:none;background:#f7f9fc;border:1px solid var(--line);border-radius:9px;padding:10px 12px;margin-bottom:8px;font-size:12.5px"></div>
      <div class="miniform" id="form-conta">
        <input id="nc-desc" placeholder="descrição" style="flex:1;min-width:150px">
-       <label id="nc-venc-wrap" style="display:flex;align-items:center;gap:5px;font-size:12px;color:var(--muted)"><span id="nc-venc-lbl">vencimento</span><input type="date" id="nc-venc" style="width:150px" title="Clique no ícone do calendário para escolher a data, ou digite"></label>
+       <label id="nc-venc-wrap" style="display:flex;align-items:center;gap:5px;font-size:12px;color:var(--muted)"><span id="nc-venc-lbl">vencimento</span><input type="date" id="nc-venc" onchange="ncSugereFatura()" style="width:150px" title="Clique no ícone do calendário para escolher a data, ou digite"></label>
        <label style="display:flex;align-items:center;gap:5px;font-size:12px;color:var(--muted)"><span id="nc-val-lbl">valor R$</span><input id="nc-val" inputmode="decimal" placeholder="0,00" style="width:120px;text-align:right;font-weight:600" onblur="ncValBlur(this)" oninput="this.value=this.value.replace(/[^0-9.,]/g,'');ncPrev()" title="Digite o valor; ao sair do campo ele é formatado como dinheiro (ex.: 35000 vira 35.000,00)"></label>
        <select id="nc-grp" onchange="ncGrpChange()" title="Fixo = repete todo mês · Imposto = entra na previsão de impostos · Único = paga uma vez só · Parcelado = custo comprado em parcelas, some depois da última · Compra paga no cartão = não vira conta a pagar: entra dentro da fatura do cartão, parcela por parcela · Cartão de crédito = fatura de mais um cartão, todo mês"><option>Fixo</option><option>Imposto</option><option value="Extra">Único (custo extra)</option><option value="Parcelado">Parcelado (custo extra)</option><option value="NoCartao">Compra paga no cartão de crédito</option><option value="Cartao">Cartão de crédito (cadastrar outro cartão)</option></select>
-       <label class="nc-cc" style="display:none;align-items:center;gap:5px;font-size:12px;color:var(--muted)"><span>cartão</span><select id="nc-card" title="Em qual cartão a compra foi feita"></select></label>
+       <label class="nc-cc" style="display:none;align-items:center;gap:5px;font-size:12px;color:var(--muted)"><span>cartão</span><select id="nc-card" onchange="ncSugereFatura()" title="Em qual cartão a compra foi feita"></select></label>
        <label class="nc-parc" style="display:none"><span>parcelas</span><input id="nc-np" inputmode="numeric" oninput="this.value=this.value.replace(/\D/g,'');ncPrev()" placeholder="nº" style="width:60px" title="Em quantas parcelas foi contratado (1 = à vista, só na compra no cartão)"></label>
        <select id="nc-modo" class="nc-parc" onchange="ncPrev()" style="display:none" title="O valor digitado é de cada parcela ou é o total da compra?"><option value="total">o valor é o total (dividir pelas parcelas)</option><option value="parc">o valor é de cada parcela</option></select>
        <input id="nc-pa" class="nc-parc" placeholder="já está na parcela nº (1)" style="width:165px;display:none" title="Deixe em branco se esta é a 1ª parcela. Se a compra já está em andamento, informe qual parcela vence agora.">
        <label class="nc-cc" style="display:none;align-items:center;gap:5px;font-size:12px;color:var(--muted)"><span>1ª parcela na fatura de</span><select id="nc-m0" title="Mês da fatura em que a compra (ou a 1ª parcela) aparece"></select></label>
        <input id="nc-prod" class="nc-ext" maxlength="160" placeholder="descrição do produto / o que foi comprado" style="flex:1;min-width:230px;display:none" title="O que é a compra: produto ou serviço">
        <label class="nc-ext" style="display:none;align-items:center;gap:5px;font-size:12px;color:var(--muted)"><span>classificação</span><select id="nc-cat" onchange="ncCatChange()" title="Tipo de gasto, para agrupar depois"></select></label>
+       <label class="nc-fp" style="display:none;align-items:center;gap:5px;font-size:12px;color:var(--muted)"><span>forma de pagamento</span><select id="nc-fp" title="Como esta conta é ou foi paga. Pode trocar depois, mesmo com a conta já paga."><option value="">— não informar —</option><option>PIX</option><option>Boleto</option><option>Débito automático</option><option>Transferência</option><option>Cartão de débito</option><option>Dinheiro</option></select></label>
+       <label class="nc-cardf" style="display:none;align-items:center;gap:5px;font-size:12px;color:var(--muted)"><span>fecha dia</span><input id="nc-fech" inputmode="numeric" maxlength="2" oninput="this.value=this.value.replace(/\D/g,'')" placeholder="dia" style="width:55px" title="Dia em que a fatura fecha. Com ele o painel sugere em qual fatura cada compra cai."></label>
        <div id="nc-prev" style="display:none;flex-basis:100%;font-size:13px;background:#efe7f8;color:#4a2a78;border-radius:7px;padding:7px 10px"></div>
        <button id="nc-btn" onclick="addConta()">Adicionar</button>
        <button id="nc-cancel" onclick="ncCancelar()" style="display:none;background:#8492a6">Cancelar</button>
@@ -240,8 +242,8 @@ body.discreet .bar-fill{color:rgba(255,255,255,.30) !important}
      <div class="foot-row" id="foot-trib-row" style="border-top:1px dashed var(--line)"><span id="foot-trib-lbl">Previsão de tributos s/ emitido</span><span id="foot-trib" class="neg"></span></div>
      <div id="notas-removidas" style="text-align:right;margin-top:5px"></div>
      <div style="margin-top:12px;border-top:1px dashed var(--line);padding-top:8px">
-       <div style="font-weight:700;color:var(--navy);font-size:13px">🤝 Contratação de terceiros (notas que você RECEBEU e pagou)</div>
-       <div class="desc">Arraste o PDF da nota do fornecedor na mesma área de notas acima — eu reconheço que você é o tomador. Ou <a href="#" onclick="addTerceiroManual();return false">adicione manual</a>.</div>
+       <div style="font-weight:700;color:var(--navy);font-size:13px">🤝 Notas de fornecedores (você é o tomador)</div>
+       <div class="desc">Arraste o PDF da nota do fornecedor na mesma área de notas acima — eu reconheço que você é o tomador e separo <b>serviço</b> (nota de serviço) de <b>compra de bens/equipamentos</b> (nota de produto). Ou <a href="#" onclick="addTerceiroManual();return false">adicione manual</a>.</div>
        <div id="lista-terceiros" style="margin-top:6px"></div>
      </div>
      <div style="border-top:1px dashed var(--line);margin-top:12px;padding-top:10px">
@@ -387,7 +389,7 @@ body.discreet .bar-fill{color:rgba(255,255,255,.30) !important}
      <div class="dzs">Arraste o PDF/imagem ou clique</div>
      <input type="file" id="fi-fat" multiple style="display:none"></div>
    <div id="fm-files" style="margin-top:10px"></div>
-   <div style="margin-top:10px"><button class="mbtn" id="fm-org" onclick="organizarNomesMes()" title="Dá o nome padrão a todos os arquivos da pasta do mês (guia e comprovante juntos) e separa o PDF de comprovantes em um arquivo por comprovante" style="margin-right:6px">🗂️ Organizar nomes da pasta</button><button class="mbtn" id="fm-verif" onclick="verificarPacote()" title="Confere o que saiu no extrato x comprovantes x guias">🔎 Verificar pacote (extrato × comprovantes × guias)</button></div>
+   <div style="margin-top:10px"><button class="mbtn" id="fm-org" onclick="organizarNomesMes()" title="Dá o nome padrão a todos os arquivos da pasta do mês (guia e comprovante juntos) e separa o PDF de comprovantes em um arquivo por comprovante" style="margin-right:6px">🗂️ Organizar nomes da pasta</button><button class="mbtn" onclick="configSenhasPdf()" title="Senhas para abrir PDFs protegidos (ex.: boleto do Bradesco Saúde)" style="margin-right:6px">🔑 Senhas de PDF</button><button class="mbtn" id="fm-verif" onclick="verificarPacote()" title="Confere o que saiu no extrato x comprovantes x guias">🔎 Verificar pacote (extrato × comprovantes × guias)</button></div>
    <div id="fm-check" style="margin-top:10px"></div>
    <div id="fm-status" style="font-size:12.5px;margin-top:10px"></div>
    <div id="fm-hist" style="margin-top:14px"></div>
@@ -583,6 +585,7 @@ const A=RAW.annual, C=RAW.current, t=A.tot, ir=A.irpfm;
 const KEY='sistema_fin2026_v1';
 /* ===== VERSÃO DO PAINEL — atualizar a cada mudança (nº, data/hora e o que mudou) ===== */
 const VERSOES=[
+ {v:'2.13.0',em:'01/12/2026 13:30',mudou:['Fechamento: nota fiscal de compra de produto (DANFE) deixou de ser confundida com DAS ou fatura de cartão — agora é identificada como nota de compra e cruzada com o que você lançou no painel (nota + compra no cartão)','Fechamento: “4.1 Serviços de terceiros” e “4.2 Aquisição de bens e equipamentos” separados, com produto, classificação e forma de pagamento; “4.3” lista as parcelas dentro das faturas do mês','Fechamento: nota paga no cartão e fatura zerada entram como documento identificado (seção 7.1), não mais como “sem lançamento”; saiu a linha de arquivos duplicados','Notas de fornecedores na tela separadas em serviços e compras de bens (⇄ troca de lista)','Organizar nomes da pasta: dá para corrigir o nome à mão, e a correção fica guardada','Forma de pagamento nas contas (PIX, boleto, débito…); compra lançada no cartão por engano pode voltar a ser conta à vista ou parcelada pelo editar','Cartões: dia de fechamento (sugere a fatura pela data da compra), cartão cancelado (só o resíduo), arquivar quando zerar, e fatura zerada não aparece como atrasada','🔑 Senhas de PDF: senhas extras para abrir boletos e faturas protegidos (o início do CNPJ já é tentado sozinho)']},
  {v:'2.12.0',em:'23/11/2026 13:50',mudou:['Compras (única, parcelada ou no cartão): campo “descrição do produto” e “classificação” do gasto, com lista pronta e opção de criar a sua','Novo botão “💳 cartões de crédito” em Contas a pagar: lista os cartões, vencimento, fatura do mês e compras de cada um; dali dá para cadastrar outro cartão, editar e lançar compra no cartão certo','Nota de produto (DANFE): a descrição do produto já vem preenchida ao arrastar a nota']},
  {v:'2.11.0',em:'23/11/2026 13:30',mudou:['Notas de compra de produto (DANFE / NF-e): o painel agora lê o VALOR TOTAL DA NOTA, o número e o nome do fornecedor (antes pegava o valor dos tributos)','Novo tipo “Compra paga no cartão de crédito”: a compra não vira conta a pagar — fica dentro do cartão escolhido, com o nº de parcelas e a fatura em que começa','Na linha de cada cartão aparecem as compras/parcelas que caem naquela fatura e a soma delas','Na lista de notas de fornecedor, a compra aparece como “no cartão · 10× · fatura de …”']},
  {v:'2.10.0',em:'21/11/2026 16:55',mudou:['Tela de entrada: opção “Mostrar senha” (na senha do login e ao criar senha nova)','Tela de entrada: “Esqueci a senha” — envia um link por e-mail para criar uma senha nova']},
@@ -783,18 +786,19 @@ function _rollVencMes(venc){if(!venc)return venc;const day=(''+venc).split('/')[
 function getContas(){const base=[...C.contas,...S.contasExtra,...parcelamentoContas(),...atrasoPagoContas(),...dasContas(),...irrfContas()];
  const temDasApagar=base.some(c=>c.id==='das_apagar');
  return base.filter(c=>!S.removidosC[c.id])
+  .filter(c=>!(c.id==='cartaocredito'&&S.cartaoArq)&&!(c.arq&&_ehCartaoId(c.id))) /* cartão arquivado (cancelado e sem saldo) não aparece mais */
   .filter(c=>c.id!=='parcsimples') /* Simples já está no parcelamento consolidado — nunca mostrar o item estático */
   .filter(c=>!(c.id==='dasjul'&&temDasApagar)) /* o DAS estático some quando o DAS dinâmico (das_apagar) entra */
   .map(c=>{let vb=c.venc;if(c.id==='cartaocredito'&&S.cartaoDia)vb=String(S.cartaoDia).padStart(2,'0')+(''+c.venc).slice(2); /* dia do vencimento do cartão principal, se foi alterado */
    let venc=vb,desc=c.desc,ident;
    /* contas mensais recorrentes acompanham o mês corrente (não ficam atrasadas do mês anterior) */
    if(!c.fromAtraso&&c.id!=='das_apagar'&&getPeriod(c.id)==='mensal')venc=_rollVencMes(vb);
-   if(_ehCartaoId(c.id)&&!c.fromAtraso){ident=(c.id==='cartaocredito'?(S.cartaoIdent||''):(c.desc||''));desc='Cartão de crédito'+(ident?' — '+ident:'')+' (fixo · vence dia '+(''+(venc||'')).slice(0,2)+' · valor ajusta todo mês)';}
+   if(_ehCartaoId(c.id)&&!c.fromAtraso){ident=(c.id==='cartaocredito'?(S.cartaoIdent||''):(c.desc||''));const canc=!!(c.id==='cartaocredito'?S.cartaoCancelado:c.cancelado);desc='Cartão de crédito'+(ident?' — '+ident:'')+(canc?' (CANCELADO · só o que resta a pagar · vence dia '+(''+(venc||'')).slice(0,2)+')':' (fixo · vence dia '+(''+(venc||'')).slice(0,2)+' · valor ajusta todo mês)');}
    if(c.id==='darf')desc='DARF Previdenciário — INSS s/ pró-labore (comp. '+(FULL[mesAntKey()]||'')+')';
    if(c.id==='dasjul')desc='DAS Simples — comp. '+(FULL[mesAntKey()]||'');
    let vbase=c.valor;
    if(c.parc){const rest=c.parc.n-c.parc.atual;desc=c.desc+' — parcela '+c.parc.atual+'/'+c.parc.n+(rest>0?' · faltam '+rest:' · última');vbase=_parcVal(c,c.parc.atual);}
-   return {...c,venc,desc,...(ident!=null?{ident}:{}),valor:(c.id!=='das_apagar'&&c.id!=='irrf_apagar'&&S.valores[c.id]!=null?S.valores[c.id]:vbase)};});}
+   return {...c,venc,desc,...(ident!=null?{ident,fech:(c.id==='cartaocredito'?S.cartaoFech:c.fech)||null,cancelado:!!(c.id==='cartaocredito'?S.cartaoCancelado:c.cancelado)}:{}),valor:(c.id!=='das_apagar'&&c.id!=='irrf_apagar'&&S.valores[c.id]!=null?S.valores[c.id]:vbase)};});}
 /* Mês (key curto) anterior ao mês corrente */
 function mesAntKey(){const p=(C.mesref||'Agosto/2026').split('/')[0];const i=MFULL.indexOf(p);const j=(i<=0?11:i-1);return ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'][j];}
 /* DAS-Simples a pagar no mês corrente = faturamento do mês anterior × alíquota (competência anterior, vence dia 20) */
@@ -1174,13 +1178,13 @@ function reativarEmprestimo(contrato){const info=S.empQuitado[contrato]||{};cons
 
 /* ---------- Mês atual ---------- */
 const tagFonte={doc:'doc',estimado:'est',recorrente:'rec',atrasado:'atr',nota:'doc'},tagGrupo={Fixo:'fix',Imposto:'imp',Extra:'ext'};
-function contaHTML(c){const paid=!!S.pagos[c.id];const vc=vClass(c.venc);const over=!paid&&c.venc&&dnum(c.venc)<TODAYNUM;
+function contaHTML(c){const paid=!!S.pagos[c.id];const vc=vClass(c.venc);const fz=_ehCartaoId(c.id)&&!c.fromAtraso&&!(c.valor>0);const over=!paid&&!fz&&c.venc&&dnum(c.venc)<TODAYNUM;
  const custom=(''+c.id).startsWith('x');
  const acao=c.fromAtraso?`<span style="font-size:10.5px;color:var(--muted)">↳ veio de impostos atrasados</span>`:`${c.editavel||custom?`<button class="arqbtn" onclick="editarConta('${c.id}')">✏ editar</button>`:''}<button class="arqbtn" onclick="removerConta('${c.id}')">🗑 remover</button>`;
  return `<div class="item ${paid?'paid':''} ${over?'atrasada':''}"><div class="chk ${paid?'on':''}" onclick="togglePago('${c.id}')"></div>
-  <div class="body"><div class="nm">${c.desc}</div>${(c.prod||c.cat)&&!c.fromAtraso?`<div style="font-size:12px;color:var(--muted);margin:1px 0 4px">${_prodCatHTML(c)}</div>`:''}<div class="meta">
+  <div class="body"><div class="nm">${c.desc}</div>${(c.prod||c.cat||c.fp)&&!c.fromAtraso?`<div style="font-size:12px;color:var(--muted);margin:1px 0 4px">${_prodCatHTML(c)}</div>`:''}<div class="meta">
    ${c.grupo?`<span class="tag ${tagGrupo[c.grupo]||'rec'}">${c.grupo==='Extra'?(c.parc?'parcelado':'único'):c.grupo}</span>`:''}${c.fonte?`<span class="tag ${tagFonte[c.fonte]||'rec'}">${c.fonte}</span>`:''}
-   ${c.venc?`<span class="venc ${vc}">📅 ${c.venc}</span>`:''}${over?'<span class="badge-atraso">ATRASADA</span>':''}<span class="status ${paid?'ok':'open'}">${paid?'✓ pago':'em aberto'}</span>${paid&&!c.fromAtraso?`<span class="venc" style="color:var(--green)">💰 pago ${S.pagoData[c.id]||hojeBR()}</span><button class="arqbtn" onclick="editarPagoData('${c.id}')" title="Mudar a data do pagamento">✏ data</button>`:''}${acao}</div>${_ccHTML(c)}</div>
+   ${c.venc?`<span class="venc ${vc}">📅 ${c.venc}</span>`:''}${over?'<span class="badge-atraso">ATRASADA</span>':''}<span class="status ${paid?'ok':'open'}">${paid?'✓ pago':(fz?'fatura zerada ou ainda não informada':'em aberto')}</span>${paid&&!c.fromAtraso?`<span class="venc" style="color:var(--green)">💰 pago ${S.pagoData[c.id]||hojeBR()}</span><button class="arqbtn" onclick="editarPagoData('${c.id}')" title="Mudar a data do pagamento">✏ data</button>`:''}${acao}</div>${_ccHTML(c)}</div>
   <div class="val">${brl(c.valor)}</div></div>`;}
 function notaHTML(n){const rec=!!S.recebidos[n.k];
  return `<div class="item"><div class="chk ${rec?'on':''}" onclick="toggleReceb('${n.k}')"></div>
@@ -1296,7 +1300,18 @@ function _identCartao(t){return (''+(t||'')).replace(/(?:\d[ .\-]?){12,19}/g,m=>
 /* ===== compras pagas no cartão de crédito: não são conta a pagar — o que sai do caixa é a fatura do cartão; aqui fica o controle de qual parcela cai em qual fatura ===== */
 function _ymAtual(){const p=(C.mesref||'Agosto/2026').split('/');const i=MFULL.indexOf(p[0]);return (+p[1]||2026)*12+(i<0?7:i);}
 function _ymLabel(ym){return MFULL[ym%12].toLowerCase()+'/'+Math.floor(ym/12);}
-function _cartoesLista(){return getContas().filter(c=>_ehCartaoId(c.id)&&!c.fromAtraso).map(c=>({id:c.id,nome:c.ident||(c.id==='cartaocredito'?'cartão de crédito (sem identificação)':'cartão')}));}
+function _cartoesLista(){return getContas().filter(c=>_ehCartaoId(c.id)&&!c.fromAtraso).map(c=>({id:c.id,nome:c.ident||(c.id==='cartaocredito'?'cartão de crédito (sem identificação)':'cartão'),fech:c.fech||null,dia:parseInt((''+(c.venc||'')).slice(0,2),10)||null,cancelado:!!c.cancelado}));}
+/* em qual fatura (mês do vencimento, ano×12+mês) cai uma compra, pela data da compra, dia de fechamento e dia de vencimento do cartão */
+function _faturaDaCompra(card,dataBR){const m=/^(\d{2})\/(\d{2})\/(\d{4})$/.exec(dataBR||'');if(!m||!card||!card.fech)return null;let ym=(+m[3])*12+(+m[2]-1);if(+m[1]>card.fech)ym++;if(card.dia&&card.dia<=card.fech)ym++;return ym;}
+function ncSugereFatura(){if(document.getElementById('nc-grp').value!=='NoCartao')return;const card=_cartoesLista().find(c=>c.id===document.getElementById('nc-card').value);const ym=_faturaDaCompra(card,_isoParaBR(document.getElementById('nc-venc').value));if(ym==null)return;
+ const sm=document.getElementById('nc-m0');if(![...sm.options].some(o=>+o.value===ym)){const o=document.createElement('option');o.value=ym;o.textContent=_ymLabel(ym);sm.appendChild(o);}sm.value=String(ym);}
+function _cartaoRaw(id){return id==='cartaocredito'?null:(S.contasExtra||[]).find(c=>c.id===id);}
+function toggleCancelCartao(id){const r=_cartaoRaw(id);const at=id==='cartaocredito'?!!S.cartaoCancelado:!!(r&&r.cancelado);
+ if(!at&&!confirm('Marcar este cartão como CANCELADO?\n\nEle continua aparecendo todo mês enquanto tiver fatura ou parcela, mas deixa de ser opção para compras novas.'))return;
+ if(id==='cartaocredito')S.cartaoCancelado=!at;else if(r)r.cancelado=!at;persist();renderMes();}
+function arquivarCartao(id,arq){const r=_cartaoRaw(id);if(arq){const ym=_ymAtual();const pend=(S.comprasCartao||[]).filter(x=>x.cid===id&&x.m0+x.n-1>=ym).length;
+  if(!confirm('Arquivar este cartão? Ele some de Contas a pagar a partir deste mês.'+(pend?'\n\nATENÇÃO: ainda há '+pend+' compra(s) com parcela nesta fatura ou nas próximas.':'')+'\n\nDá para restaurar depois, no painel de cartões.'))return;}
+ if(id==='cartaocredito')S.cartaoArq=!!arq;else if(r)r.arq=!!arq;persist();renderSaldo();renderMes();renderKpisMes();}
 function _cartaoNome(cid){const c=_cartoesLista().find(x=>x.id===cid);return c?c.nome:'cartão removido';}
 function _comprasCartaoMes(cid,ym){ym=(ym==null?_ymAtual():ym);return (S.comprasCartao||[]).filter(x=>x.cid===cid).map(x=>{const k=ym-x.m0+1;return (k>=1&&k<=x.n)?{x,k,v:+x.vals[k-1]||0}:null;}).filter(Boolean);}
 function _ccHTML(c){if(!_ehCartaoId(c.id)||c.fromAtraso)return '';const ym=_ymAtual(),agora=_comprasCartaoMes(c.id,ym),fut=(S.comprasCartao||[]).filter(x=>x.cid===c.id&&x.m0>ym);if(!agora.length&&!fut.length)return '';
@@ -1308,7 +1323,7 @@ function _ccHTML(c){if(!_ehCartaoId(c.id)||c.fromAtraso)return '';const ym=_ymAt
 function removerCompraCartao(id){const x=(S.comprasCartao||[]).find(c=>c.id===id);if(!x||!confirm('Remover esta compra do cartão?'+(x.n>1?' Todas as parcelas saem.':'')))return;
  S.comprasCartao=S.comprasCartao.filter(c=>c.id!==id);if(x.tk){const t=(S.terceiros||[]).find(t=>t.k===x.tk);if(t)delete t.lanc;}persist();renderMes();try{renderTerceiros();}catch(e){}}
 function abrirEdicaoCompra(id){const x=(S.comprasCartao||[]).find(c=>c.id===id);if(!x)return;ncLimpar();NC_EDIT='cc:'+id;const g=i=>document.getElementById(i);
- g('nc-desc').value=x.desc||'';g('nc-grp').value='NoCartao';g('nc-grp').disabled=true;g('nc-val').value=fmt(x.total);g('nc-np').value=x.n;g('nc-modo').value='total';ncGrpChange();
+ g('nc-desc').value=x.desc||'';g('nc-grp').value='NoCartao';[...g('nc-grp').options].forEach(o=>{if(!/^(Extra|Parcelado|NoCartao)$/.test(o.value))o.disabled=true;});g('nc-venc').value=_brParaISO(x.data||'');g('nc-val').value=fmt(x.total);g('nc-np').value=x.n;g('nc-modo').value='total';ncGrpChange();
  if(![...g('nc-card').options].some(o=>o.value===x.cid)){const o=document.createElement('option');o.value=x.cid;o.textContent=_cartaoNome(x.cid);g('nc-card').appendChild(o);}g('nc-card').value=x.cid;
  if(![...g('nc-m0').options].some(o=>+o.value===x.m0)){const o=document.createElement('option');o.value=x.m0;o.textContent=_ymLabel(x.m0);g('nc-m0').insertBefore(o,g('nc-m0').firstChild);}g('nc-m0').value=x.m0;
  g('nc-prod').value=x.prod||'';_fillCats(x.cat||'');g('nc-btn').textContent='Salvar alterações';g('nc-cancel').style.display='';ncPrev(true);
@@ -1322,27 +1337,34 @@ function _fillCats(keep){const sc=document.getElementById('nc-cat');if(!sc)retur
  sc.innerHTML='<option value="">— sem classificação —</option>'+L.map(c=>'<option value="'+_esc(c)+'">'+_esc(c)+'</option>').join('')+'<option value="__nova">+ nova classificação…</option>';sc.value=keep||'';}
 function ncCatChange(){const sc=document.getElementById('nc-cat');if(sc.value!=='__nova')return;const v=(prompt('Nome da nova classificação:')||'').replace(/\s+/g,' ').trim().slice(0,40);
  if(!v){_fillCats('');return;}if(!S.catsCompra)S.catsCompra=[];if(_catsCompra().indexOf(v)<0){S.catsCompra.push(v);persist();}_fillCats(v);}
-function _prodCatHTML(o){if(!o||(!o.prod&&!o.cat))return '';return (o.cat?'<span class="tag ext" style="text-transform:none">🏷 '+_esc(o.cat)+'</span> ':'')+(o.prod?_esc(o.prod):'');}
+function _prodCatHTML(o){if(!o||(!o.prod&&!o.cat&&!o.fp))return '';return (o.fp?'<span class="tag rec" style="text-transform:none">💸 '+_esc(o.fp)+'</span> ':'')+(o.cat?'<span class="tag ext" style="text-transform:none">🏷 '+_esc(o.cat)+'</span> ':'')+(o.prod?_esc(o.prod):'');}
 /* ===== painel dos cartões de crédito: cadastro, fatura do mês e compras de cada um ===== */
 function toggleCartoes(){const el=document.getElementById('cartoes-box');el.style.display=(el.style.display==='none'?'block':'none');renderCartoes();}
 function renderCartoes(){const el=document.getElementById('cartoes-box');if(!el||el.style.display==='none')return;const ym=_ymAtual();const L=getContas().filter(c=>_ehCartaoId(c.id)&&!c.fromAtraso);
  let h='<div style="font-weight:700;color:var(--navy);margin-bottom:2px">💳 Cartões de crédito</div><div style="color:var(--muted);font-size:11.5px;margin-bottom:8px">Cada cartão é uma linha em Contas a pagar, todo mês, com o valor da fatura. As compras ficam dentro do cartão, parcela por fatura.</div>';
  if(!L.length)h+='<div style="color:var(--muted);margin-bottom:8px">Nenhum cartão cadastrado.</div>';
- h+=L.map(c=>{const ag=_comprasCartaoMes(c.id,ym),sm=ag.reduce((a,o)=>a+o.v,0),tot=(S.comprasCartao||[]).filter(x=>x.cid===c.id).length;
+ h+=L.map(c=>{const ag=_comprasCartaoMes(c.id,ym),sm=ag.reduce((a,o)=>a+o.v,0),doC=(S.comprasCartao||[]).filter(x=>x.cid===c.id),tot=doC.length,pend=doC.filter(x=>x.m0+x.n-1>=ym).length;
+  const podeArq=c.cancelado&&!(c.valor>0)&&!pend;
   return '<div style="border-top:1px solid var(--line);padding:8px 0"><div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px"><b style="font-size:13px">'+(c.ident?_esc(c.ident):'<span style="color:#b58a00">sem identificação — clique em editar para dar um nome</span>')+'</b>'
-   +'<span style="color:var(--muted)">vence dia '+(''+(c.venc||'')).slice(0,2)+'</span><span>fatura de '+_ymLabel(ym)+': <b>'+brl(c.valor)+'</b>'+(S.pagos[c.id]?' <span style="color:var(--green)">✓ paga</span>':'')+'</span></div>'
-   +'<div style="color:var(--muted);margin:3px 0 6px">'+(tot?tot+' compra'+(tot>1?'s':'')+' lançada'+(tot>1?'s':'')+(ag.length?' · nesta fatura: '+brl(sm):' · nenhuma parcela nesta fatura'):'nenhuma compra lançada')+'</div>'
-   +'<button class="arqbtn" onclick="editarConta(\''+c.id+'\')">✏ editar cartão / fatura</button> <button class="arqbtn" onclick="novaCompraCartao(\''+c.id+'\')">+ lançar compra neste cartão</button>'+((''+c.id).indexOf('xcc')===0?' <button class="arqbtn" onclick="removerConta(\''+c.id+'\')">🗑 remover cartão</button>':'')+'</div>';}).join('');
+   +(c.cancelado?'<span class="tag imp" style="text-transform:none">cancelado</span>':'')
+   +'<span style="color:var(--muted)">'+(c.fech?'fecha dia '+String(c.fech).padStart(2,'0')+' · ':'')+'vence dia '+(''+(c.venc||'')).slice(0,2)+'</span><span>fatura de '+_ymLabel(ym)+': <b>'+brl(c.valor)+'</b>'+(S.pagos[c.id]?' <span style="color:var(--green)">✓ paga</span>':'')+'</span></div>'
+   +'<div style="color:var(--muted);margin:3px 0 6px">'+(tot?tot+' compra'+(tot>1?'s':'')+' lançada'+(tot>1?'s':'')+(ag.length?' · nesta fatura: '+brl(sm):' · nenhuma parcela nesta fatura'):'nenhuma compra lançada')+(c.fech?'':' · <span style="color:#b58a00">informe o dia de fechamento no editar</span>')+(podeArq?' · <b style="color:var(--green)">sem fatura e sem parcelas: já pode arquivar</b>':'')+'</div>'
+   +'<button class="arqbtn" onclick="editarConta(\''+c.id+'\')">✏ editar cartão / fatura</button> '+(c.cancelado?'':'<button class="arqbtn" onclick="novaCompraCartao(\''+c.id+'\')">+ lançar compra neste cartão</button> ')
+   +'<button class="arqbtn" onclick="toggleCancelCartao(\''+c.id+'\')">'+(c.cancelado?'↩ reativar':'🚫 marcar como cancelado')+'</button>'
+   +(c.cancelado?' <button class="arqbtn" onclick="novaCompraCartao(\''+c.id+'\')" title="Parcelas antigas que ainda vão cair neste cartão">+ lançar parcela antiga</button> <button class="arqbtn" onclick="arquivarCartao(\''+c.id+'\',true)">📦 arquivar</button>':'')
+   +((''+c.id).indexOf('xcc')===0?' <button class="arqbtn" onclick="removerConta(\''+c.id+'\')">🗑 remover cartão</button>':'')+'</div>';}).join('');
+ const arqs=[];if(S.cartaoArq)arqs.push({id:'cartaocredito',nome:S.cartaoIdent||'cartão sem identificação'});(S.contasExtra||[]).filter(c=>c.arq&&_ehCartaoId(c.id)).forEach(c=>arqs.push({id:c.id,nome:c.desc||'cartão'}));
+ if(arqs.length)h+='<div style="border-top:1px solid var(--line);padding:8px 0;color:var(--muted)">Arquivados: '+arqs.map(a=>_esc(a.nome)+' <a href="#" onclick="arquivarCartao(\''+a.id+'\',false);return false">restaurar</a>').join(' · ')+'</div>';
  h+='<div style="border-top:1px solid var(--line);padding-top:8px"><button class="addbtn" style="margin:0" onclick="novoCartaoForm()">+ cadastrar outro cartão</button></div>';el.innerHTML=h;}
 function _abrirForm(){const f=document.getElementById('form-conta');f.style.display='flex';try{f.scrollIntoView({behavior:'smooth',block:'center'});}catch(e){}document.getElementById('nc-desc').focus();}
 function novoCartaoForm(){ncLimpar();document.getElementById('nc-grp').value='Cartao';ncGrpChange();_abrirForm();}
-function novaCompraCartao(cid){ncLimpar();document.getElementById('nc-grp').value='NoCartao';ncGrpChange();document.getElementById('nc-card').value=cid;_abrirForm();}
+function novaCompraCartao(cid){ncLimpar();document.getElementById('nc-grp').value='NoCartao';const sc=document.getElementById('nc-card');sc.innerHTML='<option value="'+cid+'"></option>';sc.value=cid;ncGrpChange();sc.value=cid;_abrirForm();}
 let NC_EDIT=null; /* id da conta manual em edição no formulário (null = lançando conta nova) */
-function ncLimpar(){NC_EDIT=null;['nc-desc','nc-venc','nc-val','nc-np','nc-pa','nc-prod'].forEach(i=>{document.getElementById(i).value='';});const gs=document.getElementById('nc-grp');gs.disabled=false;[...gs.options].forEach(o=>{o.disabled=false;});gs.value='Fixo';_fillCats('');document.getElementById('nc-modo').value='total';NC_PREVKEY='';document.getElementById('nc-btn').textContent='Adicionar';document.getElementById('nc-cancel').style.display='none';ncGrpChange();}
+function ncLimpar(){NC_EDIT=null;['nc-desc','nc-venc','nc-val','nc-np','nc-pa','nc-prod','nc-fech','nc-fp'].forEach(i=>{document.getElementById(i).value='';});const gs=document.getElementById('nc-grp');gs.disabled=false;[...gs.options].forEach(o=>{o.disabled=false;});gs.value='Fixo';_fillCats('');document.getElementById('nc-modo').value='total';NC_PREVKEY='';document.getElementById('nc-btn').textContent='Adicionar';document.getElementById('nc-cancel').style.display='none';ncGrpChange();}
 function novaContaForm(){const el=document.getElementById('form-conta');const abrir=(el.style.display!=='flex')||!!NC_EDIT;ncLimpar();el.style.display=abrir?'flex':'none';}
 function ncCancelar(){ncLimpar();document.getElementById('form-conta').style.display='none';}
 function abrirEdicaoConta(id){let c=(S.contasExtra||[]).find(x=>x.id===id);
- if(!c&&id==='cartaocredito'){const g0=getContas().find(x=>x.id===id);if(g0)c={id,desc:S.cartaoIdent||'',venc:g0.venc,valor:g0.valor};}
+ if(!c&&id==='cartaocredito'){const g0=getContas().find(x=>x.id===id);if(g0)c={id,desc:S.cartaoIdent||'',venc:g0.venc,valor:g0.valor,fech:S.cartaoFech};}
  if(!c)return;ncLimpar();NC_EDIT=id;const g=id=>document.getElementById(id);const ehCard=_ehCartaoId(id);
  g('nc-desc').value=c.desc||'';g('nc-venc').value=_brParaISO(c.venc);
  let v=(S.valores&&S.valores[id]!=null)?S.valores[id]:c.valor;
@@ -1351,7 +1373,7 @@ function abrirEdicaoConta(id){let c=(S.contasExtra||[]).find(x=>x.id===id);
  else g('nc-grp').value=ehCard?'Cartao':(c.grupo==='Extra'?'Extra':(c.grupo==='Imposto'?'Imposto':'Fixo'));
  /* cartão continua cartão; conta comum não vira cartão pela edição */
  if(ehCard)g('nc-grp').disabled=true;else [...g('nc-grp').options].forEach(o=>{if(o.value==='Cartao')o.disabled=true;});
- g('nc-val').value=fmt(v);g('nc-btn').textContent='Salvar alterações';g('nc-cancel').style.display='';ncGrpChange();g('nc-prod').value=c.prod||'';_fillCats(c.cat||'');ncPrev(true);
+ g('nc-val').value=fmt(v);g('nc-btn').textContent='Salvar alterações';g('nc-cancel').style.display='';ncGrpChange();g('nc-prod').value=c.prod||'';_fillCats(c.cat||'');g('nc-fech').value=c.fech||'';g('nc-fp').value=c.fp||'';ncPrev(true);
  if(c.parc){const ins=document.querySelectorAll('.nc-pv');if(ins.length===c.parc.n){ins.forEach((e,i)=>{e.value=fmt(_parcVal(c,i+1));});ncPvSoma();}}
  const f=g('form-conta');f.style.display='flex';try{f.scrollIntoView({behavior:'smooth',block:'center'});}catch(e){}g('nc-desc').focus();}
 /* mostra na hora o valor de cada parcela e o total, conforme o que foi digitado */
@@ -1372,18 +1394,22 @@ function ncPvSoma(){const t=document.getElementById('nc-pv-tot');if(!t)return;le
  t.innerHTML='Soma das parcelas: <b>R$ '+fmt(soma)+'</b>'+(Math.abs(dif)>=0.01?' <span style="color:var(--red)">('+(dif>0?'R$ '+fmt(dif)+' a mais':'R$ '+fmt(-dif)+' a menos')+' que o total digitado)</span>':'');}
 function ncGrpChange(){const gv=document.getElementById('nc-grp').value,on=gv==='Parcelado',card=gv==='Cartao',cc=gv==='NoCartao';document.querySelectorAll('.nc-parc').forEach(e=>{e.style.display=(on||cc)&&!(cc&&e.id==='nc-pa')?'':'none';});
  const ext=on||cc||gv==='Extra';document.querySelectorAll('.nc-ext').forEach(e=>{e.style.display=ext?(e.tagName==='LABEL'?'flex':''):'none';});
- document.querySelectorAll('.nc-cc').forEach(e=>{e.style.display=cc?'flex':'none';});document.getElementById('nc-venc-wrap').style.display=cc?'none':'flex';
- if(cc){const sc=document.getElementById('nc-card'),keep=sc.value,L=_cartoesLista();sc.innerHTML=L.map(c=>'<option value="'+c.id+'">'+c.nome+'</option>').join('');if(L.some(c=>c.id===keep))sc.value=keep;
+ document.querySelectorAll('.nc-cc').forEach(e=>{e.style.display=cc?'flex':'none';});document.querySelectorAll('.nc-cardf').forEach(e=>{e.style.display=card?'flex':'none';});document.querySelectorAll('.nc-fp').forEach(e=>{e.style.display=(card||cc)?'none':'flex';});
+ if(cc){const sc=document.getElementById('nc-card'),keep=sc.value,L=_cartoesLista().filter(c=>!c.cancelado||c.id===keep);
+  /* nota de fornecedor virando compra no cartão: a data da compra já vem da nota */
+  {const dv=document.getElementById('nc-venc');if(!dv.value&&NC_EDIT){const ce=(S.contasExtra||[]).find(c=>c.id===NC_EDIT);const t=ce&&ce.tk&&(S.terceiros||[]).find(t=>t.k===ce.tk);if(t&&t.data)dv.value=_brParaISO(t.data);}}
+sc.innerHTML=L.map(c=>'<option value="'+c.id+'">'+c.nome+'</option>').join('');if(L.some(c=>c.id===keep))sc.value=keep;
   const sm=document.getElementById('nc-m0'),km=sm.value,ya=_ymAtual();let o='';for(let y=ya-11;y<=ya+3;y++)o+='<option value="'+y+'">'+_ymLabel(y)+(y===ya?' (esta fatura)':'')+'</option>';sm.innerHTML=o;sm.value=(km&&+km>=ya-11&&+km<=ya+3)?km:String(ya+1);}
- const v=document.getElementById('nc-venc-lbl');if(v)v.textContent=on?'venc. desta parcela':(card?'vencimento da fatura':'vencimento');
+ const v=document.getElementById('nc-venc-lbl');if(v)v.textContent=on?'venc. desta parcela':(card?'vencimento da fatura':(cc?'data da compra':'vencimento'));
  const d=document.getElementById('nc-desc');d.placeholder=card?'identificação do cartão (ex.: Itaú final 1234)':(cc?'o que foi comprado (ex.: NF 41 — Tecno Eletrônicos)':'descrição');document.getElementById('nc-np').placeholder=cc?'1':'nº';d.title=card?'Um nome para reconhecer o cartão: banco, bandeira e os 4 últimos dígitos. Não coloque o número inteiro.':'';
- const vl=document.getElementById('nc-val-lbl');if(vl)vl.textContent=card?'fatura do mês R$':'valor R$';ncPrev();}
+ const vl=document.getElementById('nc-val-lbl');if(vl)vl.textContent=card?'fatura do mês R$':'valor R$';ncPrev();if(cc)ncSugereFatura();}
 /* conta extra (única ou parcelada) lançada à mão: nunca é tratada como mensal recorrente */
 function _ehExtra(id){return (S.contasExtra||[]).some(c=>c.id===id&&c.grupo==='Extra');}
 /* vencimento + 1 mês (mantém o dia; ajusta para o último dia quando o mês é mais curto) */
 function _vencMais1(venc){const p=(''+(venc||'')).split('/').map(Number);if(p.length!==3||p.some(isNaN))return venc;let m=p[1]+1,y=p[2];if(m>12){m=1;y++;}const ult=new Date(y,m,0).getDate();const d=Math.min(p[0],ult);return String(d).padStart(2,'0')+'/'+String(m).padStart(2,'0')+'/'+y;}
 function addConta(){let desc=document.getElementById('nc-desc').value.trim();const venc=_isoParaBR(document.getElementById('nc-venc').value);let valor=_parseValor(document.getElementById('nc-val').value),grupo=document.getElementById('nc-grp').value;
  const prod=document.getElementById('nc-prod').value.replace(/\s+/g,' ').trim(),cat0=document.getElementById('nc-cat').value,cat=(cat0==='__nova'?'':cat0);
+ const fp=document.getElementById('nc-fp').value;
  if(grupo==='NoCartao'){/* compra paga no cartão: guarda a compra dentro do cartão (parcela por fatura) e NÃO cria conta a pagar */
   if(!desc||!(valor>0)){alert('Preencha o que foi comprado e o valor.');return;}
   const cid=document.getElementById('nc-card').value;if(!cid){alert('Não achei nenhum cartão cadastrado. Cadastre o cartão primeiro.');return;}
@@ -1393,8 +1419,8 @@ function addConta(){let desc=document.getElementById('nc-desc').value.trim();con
   if(vals.length!==n){vals=[];if(modo==='total'){const vp=Math.floor(valor/n*100)/100;for(let k=1;k<=n;k++)vals.push(k<n?vp:+(valor-vp*(n-1)).toFixed(2));}else for(let k=1;k<=n;k++)vals.push(valor);}
   if(vals.some(x=>isNaN(x)||x<0)){alert('Confira o valor de cada parcela.');return;}
   vals=vals.map(x=>+x.toFixed(2));const total=+vals.reduce((a,b)=>a+b,0).toFixed(2);
-  if(NC_EDIT&&(''+NC_EDIT).indexOf('cc:')===0){const x=S.comprasCartao.find(c=>c.id===NC_EDIT.slice(3));if(x){x.desc=desc;x.cid=cid;x.n=n;x.vals=vals;x.total=total;x.m0=m0;if(prod)x.prod=prod;else delete x.prod;if(cat)x.cat=cat;else delete x.cat;}}
-  else{const nova={id:'cp'+Date.now().toString(36)+Math.floor(Math.random()*1e4),desc,cid,n,vals,total,m0};if(prod)nova.prod=prod;if(cat)nova.cat=cat;
+  if(NC_EDIT&&(''+NC_EDIT).indexOf('cc:')===0){const x=S.comprasCartao.find(c=>c.id===NC_EDIT.slice(3));if(x){x.desc=desc;x.cid=cid;x.n=n;x.vals=vals;x.total=total;x.m0=m0;if(venc)x.data=venc;else delete x.data;if(prod)x.prod=prod;else delete x.prod;if(cat)x.cat=cat;else delete x.cat;}}
+  else{const nova={id:'cp'+Date.now().toString(36)+Math.floor(Math.random()*1e4),desc,cid,n,vals,total,m0};if(prod)nova.prod=prod;if(cat)nova.cat=cat;if(venc)nova.data=venc;
    const ed0=NC_EDIT?(S.contasExtra||[]).find(x=>x.id===NC_EDIT):null;
    if(ed0){/* era uma conta a pagar (ex.: nota arrastada): sai de Contas a pagar e passa para dentro do cartão */
     if(S.pagos[ed0.id]){const ef=(getContas().find(x=>x.id===ed0.id)||{}).valor||0;S.saldo+=ef;delete S.pagos[ed0.id];if(S.pagoData)delete S.pagoData[ed0.id];}
@@ -1403,11 +1429,14 @@ function addConta(){let desc=document.getElementById('nc-desc').value.trim();con
    S.comprasCartao.push(nova);}
   persist();ncLimpar();document.getElementById('form-conta').style.display='none';renderSaldo();renderMes();renderKpisMes();try{renderTerceiros();}catch(e){}return;}
  const ehCard=grupo==='Cartao';
+ /* compra que estava no cartão e na verdade foi paga de outro jeito (PIX, boleto…): volta para Contas a pagar */
+ const conv=(NC_EDIT&&(''+NC_EDIT).indexOf('cc:')===0)?((S.comprasCartao||[]).find(c=>c.id===NC_EDIT.slice(3))||null):null;
+ const fechN=parseInt(document.getElementById('nc-fech').value,10);const fech=(fechN>=1&&fechN<=31)?fechN:null;
  if(ehCard){/* cartão de crédito: identificação + dia do vencimento; a fatura do mês pode ficar em branco (0) e ser ajustada depois */
   desc=_identCartao(desc);if(isNaN(valor))valor=0;
   if(!desc){alert('Dê uma identificação ao cartão (ex.: Itaú final 1234).');return;}
   if(!venc){alert('Escolha o vencimento da fatura.');return;}
-  if(NC_EDIT==='cartaocredito'){const antes=(getContas().find(x=>x.id==='cartaocredito')||{}).valor||0;S.cartaoIdent=desc;S.cartaoDia=parseInt(venc.slice(0,2),10);S.valores.cartaocredito=valor;if(S.pagos.cartaocredito)S.saldo+=(antes-valor);
+  if(NC_EDIT==='cartaocredito'){const antes=(getContas().find(x=>x.id==='cartaocredito')||{}).valor||0;S.cartaoIdent=desc;S.cartaoDia=parseInt(venc.slice(0,2),10);S.cartaoFech=fech;S.valores.cartaocredito=valor;if(S.pagos.cartaocredito)S.saldo+=(antes-valor);
    persist();ncLimpar();document.getElementById('form-conta').style.display='none';renderSaldo();renderMes();renderKpisMes();return;}
   grupo='Fixo';}
  if(!desc||isNaN(valor)){alert('Preencha a descrição e o valor.');return;}
@@ -1425,11 +1454,13 @@ function addConta(){let desc=document.getElementById('nc-desc').value.trim();con
   const antes=(getContas().find(x=>x.id===ed.id)||{}).valor||0;
   ed.desc=desc;ed.venc=venc;ed.valor=valor;ed.grupo=grupo;if(parc)ed.parc=parc;else delete ed.parc;
   if(grupo==='Extra'&&prod)ed.prod=prod;else delete ed.prod;if(grupo==='Extra'&&cat)ed.cat=cat;else delete ed.cat;
+  if(ehCard){if(fech)ed.fech=fech;else delete ed.fech;}else{if(fp)ed.fp=fp;else delete ed.fp;}
   if(S.valores)delete S.valores[ed.id];if(S.periodic)delete S.periodic[ed.id];
   const depois=(getContas().find(x=>x.id===ed.id)||{}).valor||0;if(S.pagos[ed.id])S.saldo+=(antes-depois);
  }else{
   const nid=ehCard?('xcc'+Date.now().toString(36)):('x'+(Object.keys(S.pagos).length)+Math.floor(TODAY.getTime?TODAY.getTime()%100000:0)+S.contasExtra.length);
-  const nova={id:nid,desc,venc,valor,grupo,fonte:ehCard?'ajustável':'manual'};if(parc)nova.parc=parc;if(grupo==='Extra'&&prod)nova.prod=prod;if(grupo==='Extra'&&cat)nova.cat=cat;
+  const nova={id:nid,desc,venc,valor,grupo,fonte:ehCard?'ajustável':'manual'};if(parc)nova.parc=parc;if(grupo==='Extra'&&prod)nova.prod=prod;if(grupo==='Extra'&&cat)nova.cat=cat;if(ehCard&&fech)nova.fech=fech;if(!ehCard&&fp)nova.fp=fp;
+  if(conv){if(conv.tk){nova.tk=conv.tk;nova.fonte='nota';}S.comprasCartao=S.comprasCartao.filter(c=>c.id!==conv.id);}
   S.contasExtra.push(nova);}
  persist();ncLimpar();document.getElementById('form-conta').style.display='none';renderSaldo();renderMes();renderKpisMes();}
 function addNota(){const n=document.getElementById('nn-num').value.trim(),cli=document.getElementById('nn-cli').value.trim(),liq=parseBR(document.getElementById('nn-liq').value),bru=parseBR(document.getElementById('nn-bru').value);
@@ -1459,7 +1490,7 @@ function _tomadaDANFSe(txt){const T=(txt||'').replace(/\s+/g,' ');const docs=T.m
  if(!docs.length||docs[0].replace(/\D/g,'')==='28423619000128'||!docs.some(x=>x.replace(/\D/g,'')==='28423619000128'))return null;
  /* DANFE (NF-e de compra de produto): layout diferente da nota de serviço — valor = VALOR TOTAL DA NOTA */
  {const nfe=_parseDANFE(T);if(nfe){const dm0=(nfe.data||'').match(/^\d{2}\/(\d{2})\/(\d{4})$/);
-   return {n:nfe.n||'—',forn:nfe.forn||('CNPJ '+docs[0]),cnpj:docs[0],...(nfe.prod?{prod:nfe.prod}:{}),valor:nfe.valor,data:nfe.data||'',mes:dm0?MORDER[+dm0[1]-1]:mesKeyCorrente(),k:'tc'+Date.now()+'_'+(nfe.n||'')+'_'+Math.floor(Math.random()*1e4)};}}
+   return {tipo:'produto',n:nfe.n||'—',forn:nfe.forn||('CNPJ '+docs[0]),cnpj:docs[0],...(nfe.prod?{prod:nfe.prod}:{}),valor:nfe.valor,data:nfe.data||'',mes:dm0?MORDER[+dm0[1]-1]:mesKeyCorrente(),k:'tc'+Date.now()+'_'+(nfe.n||'')+'_'+Math.floor(Math.random()*1e4)};}}
  const d=_parseDANFSe(txt);let forn='';
  const pi=T.search(/PRESTADOR/i),ti=T.search(/TOMADOR/i);
  if(pi>=0){const seg=T.slice(pi,ti>pi?ti:pi+600);const nm=seg.match(/Nome\s*\/\s*Nome Empresarial\s*(?:Munic[íi]pio\s*\/\s*Sigla UF\s*)?(?:C[óo]digo IBGE\s*\/\s*CEP\s*)?([A-ZÀ-Ú0-9&.\- ]{3,90}?)\s+(?:[A-ZÀ-Ú ]+ - [A-Z]{2}\b|Endere|Munic|E-?mail)/i);void nm;}
@@ -1468,12 +1499,20 @@ function _tomadaDANFSe(txt){const T=(txt||'').replace(/\s+/g,' ');const docs=T.m
  if(!forn||/EDUARDO|GODOY/i.test(forn))forn='CNPJ '+docs[0];
  let val=isNaN(d.bruto)?d.liq:d.bruto;
  if(!(val>0)){const vs=(T.match(/R\$\s*[\d\.]+,\d{2}/g)||[]).map(x=>parseBR(x.replace(/R\$\s*/,'')));if(vs.length)val=Math.max(...vs);}const dm=(d.data||'').match(/^\d{2}\/(\d{2})\/(\d{4})$/);
- return {n:d.n||'—',forn,cnpj:docs[0],valor:+val||0,data:d.data||'',mes:dm?MORDER[+dm[1]-1]:mesKeyCorrente(),k:'tc'+Date.now()+'_'+(d.n||'')};}
+ return {tipo:'servico',n:d.n||'—',forn,cnpj:docs[0],valor:+val||0,data:d.data||'',mes:dm?MORDER[+dm[1]-1]:mesKeyCorrente(),k:'tc'+Date.now()+'_'+(d.n||'')};}
+/* nota fiscal de COMPRA de produto (DANFE / NF-e) reconhecida num texto qualquer (pasta do mês, fechamento) */
+function _danfeDe(T){T=(''+(T||'')).replace(/\s+/g,' ');if(!/DANFE|DOCUMENTO AUXILIAR DA NOTA FISCAL ELETR[OÔ]NICA/i.test(T)||/NFS-?E|DANFSE/i.test(T))return null;const nfe=_parseDANFE(T);if(!nfe)return null;
+ const docs=(T.match(/\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}/g)||[]).filter(d=>d.replace(/\D/g,'')!=='28423619000128');return {...nfe,cnpj:docs[0]||''};}
+/* acha a nota já lançada no painel que corresponde a uma NF lida de um arquivo (nº + CNPJ, ou CNPJ + valor) */
+function _terceiroDaNF(nf){const dg=x=>(''+(x||'')).replace(/\D/g,''),cn=dg(nf.cnpj),L=S.terceiros||[];
+ return L.find(t=>nf.n&&(''+t.n)===(''+nf.n)&&(!cn||!dg(t.cnpj)||dg(t.cnpj)===cn))||L.find(t=>cn&&dg(t.cnpj)===cn&&Math.abs((+t.valor||0)-nf.valor)<0.011)||null;}
+function _tipoT(t){return t&&t.tipo==='produto'?'produto':'servico';}
 function _parseDANFE(T){if(!/DANFE|Nota Fiscal Eletr[ôo]nica/i.test(T)||/NFS-?e/i.test(T))return null;
- const i=T.search(/VALOR TOTAL DA NOTA/i);if(i<0)return null;const rest=T.slice(i+19);const j=rest.search(/C[ÁA]LCULO DO IMPOSTO|TRANSPORTADOR|DADOS DO PRODUTO/i);
- const nums=((j>=0?rest.slice(0,j):rest.slice(0,300)).match(/\d[\d.]*,\d{2}/g)||[]).map(parseBR).filter(x=>!isNaN(x));if(!nums.length)return null;
+ const mL=/V(?:ALOR|\.)\s*TOTAL\s+DA\s+NOTA/i.exec(T);const mC=/VALOR TOTAL:?\s*R\$\s*([\d.]+,\d{2})/i.exec(T); /* outro layout traz o total no canhoto: "VALOR TOTAL: R$ 12.117,00" */
+ if(!mL&&!mC)return null;const i=mL?mL.index:0;const rest=mL?T.slice(i+mL[0].length):'';const j=rest.search(/C[ÁA]LCULO DO IMPOSTO|TRANSPORTADOR|DADOS DO PRODUTO/i);
+ const nums=((j>=0?rest.slice(0,j):rest.slice(0,300)).match(/\d[\d.]*,\d{2}/g)||[]).map(parseBR).filter(x=>!isNaN(x));if(!nums.length&&!mC)return null;
  /* quando o PDF traz os 11 números do quadro de impostos em sequência, o total da nota é o 10º; quando o número vem logo depois do rótulo, é o 1º */
- let valor=nums.length>=10?nums[9]:nums[0];if(!(valor>0))valor=Math.max(...nums);if(!(valor>0))return null;
+ let valor=mC?parseBR(mC[1]):(nums.length>=10?nums[9]:nums[0]);if(!(valor>0)&&nums.length)valor=Math.max(...nums);if(!(valor>0))return null;
  const nm=T.match(/\b(\d{3}\.\d{3}\.\d{3})\b(?![\/\-]\d)/);const n=nm?String(parseInt(nm[1].replace(/\D/g,''),10)):'';
  const fm=T.match(/RECEBEMOS DE (.+?) OS PRODUTOS/i);const forn=fm?fm[1].replace(/\s+\d{11,14}$/,'').replace(/\s+/g,' ').trim().toUpperCase():'';
  const dt=(T.match(/(\d{2}\/\d{2}\/\d{4})/)||[])[1]||'';
@@ -2486,14 +2525,18 @@ async function enviarContador(){let email=S.emailContador||'';if(!email){email=p
 function _pagtoTerceiro(t){for(const k of MORDER){const R=RAWL[k]&&RAWL[k].rows;if(!R)continue;
   for(const r of R){const v=+r[5];if(!(v<0))continue;const tt=terceiroDaLinha(r[1],r[3],v);if(tt&&tt.k===t.k)return {data:r[0],valor:-v,mes:k};}}return null;}
 function renderTerceiros(){const el=document.getElementById('lista-terceiros');if(!el)return;const L=(S.terceiros||[]).slice().sort((a,b)=>MORDER.indexOf(a.mes)-MORDER.indexOf(b.mes)||(+a.n||0)-(+b.n||0));
- if(!L.length){el.innerHTML='<div class="desc">Nenhuma nota de terceiro ainda.</div>';return;}
- el.innerHTML='<table style="width:100%;border-collapse:collapse;font-size:11.5px"><tr style="color:var(--muted);text-align:left"><th>Mês</th><th>NF</th><th>Fornecedor</th><th style="text-align:right">Valor</th><th>Pagamento</th><th></th></tr>'+
-  L.map(t=>{const p=_pagtoTerceiroQualquer(t);return `<tr style="border-top:1px solid var(--line)"><td>${FULL[t.mes]||t.mes||''}</td><td>${t.n}</td><td>${t.forn}</td><td style="text-align:right">${brl(t.valor)}</td><td>${p&&p.total?'<span style="color:var(--green)"'+(p.painel?' title="Marcado como pago em Contas a pagar"':'')+'>'+(p.cartao?'':'✓ ')+p.txt+'</span>'+(p.cartao?' <a href="#" onclick="abrirEdicaoCompra(\''+p.cartao+'\');return false">✏</a>':''):(p?'<span style="color:var(--green)">✓ '+p.txt+'</span>':'<span style="color:#b58a00">não achei no extrato</span>')+(((S.contasExtra||[]).some(c=>c.tk===t.k))?' <a href="#" onclick="lancarTerceiroEmContas(\''+t.k+'\',true);return false" style="white-space:nowrap">✏ em contas a pagar</a>':(t.lanc?'':' <a href="#" onclick="lancarTerceiroEmContas(\''+t.k+'\',true);return false" style="white-space:nowrap">+ lançar em contas a pagar</a>'))}</td><td><a href="#" onclick="removerTerceiro('${t.k}');return false" style="color:var(--muted)">✕</a></td></tr>`;}).join('')+'</table>';}
+ if(!L.length){el.innerHTML='<div class="desc">Nenhuma nota de fornecedor ainda.</div>';return;}
+ const linha=t=>{const p=_pagtoTerceiroQualquer(t);const cp=(S.comprasCartao||[]).find(c=>c.tk===t.k),ce=(S.contasExtra||[]).find(c=>c.tk===t.k);const prod=(cp&&cp.prod)||(ce&&ce.prod)||t.prod||'',cat=(cp&&cp.cat)||(ce&&ce.cat)||'';
+  const outro=_tipoT(t)==='produto'?'serviço':'compra de bens';
+  return `<tr style="border-top:1px solid var(--line)"><td>${FULL[t.mes]||t.mes||''}</td><td style="white-space:nowrap">${t.n}</td><td>${t.forn}${(prod||cat)?'<div style="font-size:10.5px;color:var(--muted)">'+_esc(prod)+(cat?(prod?' · ':'')+'🏷 '+_esc(cat):'')+'</div>':''}</td><td style="text-align:right;white-space:nowrap">${brl(t.valor)}</td><td>${p&&p.total?'<span style="color:var(--green)"'+(p.painel?' title="Marcado como pago em Contas a pagar"':'')+'>'+(p.cartao?'':'✓ ')+p.txt+'</span>'+(p.cartao?' <a href="#" onclick="abrirEdicaoCompra(\''+p.cartao+'\');return false">✏</a>':''):(p?'<span style="color:var(--green)">✓ '+p.txt+'</span>':'<span style="color:#b58a00">não achei no extrato</span>')+(((S.contasExtra||[]).some(c=>c.tk===t.k))?' <a href="#" onclick="lancarTerceiroEmContas(\''+t.k+'\',true);return false" style="white-space:nowrap">✏ em contas a pagar</a>':(t.lanc?'':' <a href="#" onclick="lancarTerceiroEmContas(\''+t.k+'\',true);return false" style="white-space:nowrap">+ lançar em contas a pagar</a>'))}</td><td style="white-space:nowrap"><a href="#" onclick="trocarTipoTerceiro('${t.k}');return false" title="Mover para ${outro}" style="color:var(--muted);text-decoration:none">⇄</a> <a href="#" onclick="removerTerceiro('${t.k}');return false" style="color:var(--muted)">✕</a></td></tr>`;};
+ const bloco=(tit,lista)=>lista.length?('<div style="font-weight:700;font-size:12px;color:var(--navy);margin:10px 0 3px">'+tit+' <span style="font-weight:400;color:var(--muted)">· '+brl(lista.reduce((a,t)=>a+(+t.valor||0),0))+'</span></div><table style="width:100%;border-collapse:collapse;font-size:11.5px"><tr style="color:var(--muted);text-align:left"><th>Mês</th><th>NF</th><th>Fornecedor</th><th style="text-align:right">Valor</th><th>Pagamento</th><th></th></tr>'+lista.map(linha).join('')+'</table>'):'';
+ el.innerHTML=bloco('🧾 Serviços de terceiros (notas de serviço)',L.filter(t=>_tipoT(t)==='servico'))+bloco('📦 Compras de bens e equipamentos (notas de produto)',L.filter(t=>_tipoT(t)==='produto'));}
+function trocarTipoTerceiro(k){const t=(S.terceiros||[]).find(x=>x.k===k);if(!t)return;t.tipo=_tipoT(t)==='produto'?'servico':'produto';persist();renderTerceiros();}
 /* cria em Contas a pagar o item de uma nota de terceiro (tomador = eu). Nasce como “único”; pelo editar vira parcelado. Não cria se já foi lançada ou se o pagamento já aparece no extrato. */
 /* leva para a nota de terceiro o pagamento marcado em Contas a pagar (ou em Atrasados), para a lista de terceiros mostrar “pago” */
 function _syncTerceiroPago(){const T=S.terceiros||[];if(!T.length)return;
  (S.contasExtra||[]).forEach(c=>{if(!c.tk)return;const t=T.find(x=>x.k===c.tk);if(!t)return;
-  if(S.pagos[c.id])t.pg={data:S.pagoData[c.id]||hojeBR(),cid:c.id,...(c.parc?{a:c.parc.atual,n:c.parc.n}:{})};
+  if(S.pagos[c.id])t.pg={data:S.pagoData[c.id]||hojeBR(),cid:c.id,...(c.fp?{fp:c.fp}:{}),...(c.parc?{a:c.parc.atual,n:c.parc.n}:{})};
   else if(t.pg&&t.pg.cid===c.id&&(!c.parc||t.pg.a===c.parc.atual))delete t.pg;});
  (S.atrasadosExtra||[]).forEach(c=>{if(!c.tk)return;const t=T.find(x=>x.k===c.tk);if(!t)return;
   if(S.pagos[c.id])t.pg={data:S.pagoData[c.id]||hojeBR(),cid:c.id,...(c.pa?{a:c.pa,n:c.pn}:{})};else if(t.pg&&t.pg.cid===c.id)delete t.pg;});}
@@ -2501,7 +2544,7 @@ function _syncTerceiroPago(){const T=S.terceiros||[];if(!T.length)return;
 function _pagtoTerceiroQualquer(t){const cp=(S.comprasCartao||[]).find(x=>x.tk===t.k);
  if(cp)return {data:'',txt:'💳 '+(/sem identificação/.test(_cartaoNome(cp.cid))?'no cartão de crédito':'no cartão '+_cartaoNome(cp.cid))+' · '+(cp.n>1?cp.n+'× de '+brl(+cp.vals[0]||0):'à vista')+' · fatura de '+_ymLabel(cp.m0),total:true,painel:true,cartao:cp.id,pdf:'CARTAO '+(cp.n>1?cp.n+'x':'a vista')};
  const p=_pagtoTerceiro(t);if(p)return {data:p.data,txt:'pago '+p.data,total:true};
- if(t.pg){const parcial=t.pg.n&&t.pg.a<t.pg.n;return {data:t.pg.data,txt:(parcial?'parcela '+t.pg.a+'/'+t.pg.n+' paga ':'pago ')+t.pg.data,total:!parcial,painel:true};}return null;}
+ if(t.pg){const parcial=t.pg.n&&t.pg.a<t.pg.n;return {data:t.pg.data,txt:(parcial?'parcela '+t.pg.a+'/'+t.pg.n+' paga ':'pago ')+t.pg.data+(t.pg.fp?' · '+t.pg.fp:''),total:!parcial,painel:true};}return null;}
 function lancarTerceiroEmContas(k,abrir){const t=(S.terceiros||[]).find(x=>x.k===k);if(!t)return null;
  const cp0=(S.comprasCartao||[]).find(x=>x.tk===k);if(cp0){if(abrir)abrirEdicaoCompra(cp0.id);return null;}
  const ja=(S.contasExtra||[]).find(c=>c.tk===k);if(ja){if(abrir)abrirEdicaoConta(ja.id);return null;}
@@ -2513,7 +2556,8 @@ function lancarTerceiroEmContas(k,abrir){const t=(S.terceiros||[]).find(x=>x.k==
 function removerTerceiro(k){if(!confirm('Remover esta nota de terceiro?'))return;S.terceiros=(S.terceiros||[]).filter(t=>t.k!==k);persist();renderTerceiros();}
 function addTerceiroManual(){const n=prompt('Nº da nota do fornecedor:');if(n===null)return;const forn=prompt('Nome do fornecedor (empresa que prestou o serviço):');if(forn===null)return;
  const v=parseBR(prompt('Valor da nota (ex.: 3.500,00):')||'');if(!(v>0)){alert('Valor inválido.');return;}const data=prompt('Data de emissão (dd/mm/aaaa):',hojeBR())||hojeBR();
- const dm=data.match(/^\d{2}\/(\d{2})\/\d{4}$/);S.terceiros.push({n:(''+n).trim(),forn:(forn||'').trim().toUpperCase(),cnpj:'',valor:v,data,mes:dm?MORDER[+dm[1]-1]:mesKeyCorrente(),k:'tc'+Date.now()});persist();renderTerceiros();lancarTerceiroEmContas(S.terceiros[S.terceiros.length-1].k,true);}
+ const ehProd=confirm('Essa nota é de COMPRA DE PRODUTO / EQUIPAMENTO?\n\nOK = compra de bens e equipamentos\nCancelar = serviço de terceiros');
+ const dm=data.match(/^\d{2}\/(\d{2})\/\d{4}$/);S.terceiros.push({tipo:ehProd?'produto':'servico',n:(''+n).trim(),forn:(forn||'').trim().toUpperCase(),cnpj:'',valor:v,data,mes:dm?MORDER[+dm[1]-1]:mesKeyCorrente(),k:'tc'+Date.now()});persist();renderTerceiros();lancarTerceiroEmContas(S.terceiros[S.terceiros.length-1].k,true);}
 setTimeout(()=>{try{_syncTerceiroPago();renderTerceiros();}catch(e){}},800);
 /* ===== 🗂️ ORGANIZAR NOMES DA PASTA DO MÊS (padrão escolhido pelo Eduardo em 03/11/2026 — item 7) =====
    NN - MMM - IDENTIFICAÇÃO - VALOR - TIPO.ext   (ex.: 18 - OUT - DAS SIMPLES - COMP 09-2026 - 6.857,32 - GUIA.pdf)
@@ -2533,7 +2577,9 @@ function _compDe(T,nome){let m=T.match(/PERIODO DE APURACAO.{0,140}?(JANEIRO|FEV
   return '';}
 function _compAnterior(key){const n=MK2N[key]||1;return n===1?'12-2025':String(n-1).padStart(2,'0')+'-2026';}
 /* assunto do documento pelo texto: restringe com quais lançamentos do extrato ele pode casar */
-function _assunto(T,nomeN){const X=T+' '+nomeN;
+function _assunto(T,nomeN){if(_danfeDe(T))return 'NFCOMPRA';
+  /* "optante do Simples Nacional" e "fatura/duplicata" aparecem em notas e boletos: não identificam DAS nem cartão */
+  const X=(T+' '+nomeN).replace(/OPTANTE (DO|PELO) SIMPLES NACIONAL/g,' ').replace(/FATURA ?\/ ?DUPLICATA/g,' ');
   if(/HOLERITE|FOLHA MENSAL|FOLHA ANALITICA|RECIBO DE PAGAMENTO DE SALARIO/.test(X))return 'PROLAB';
   if(/CAIXA ECONOMICA|CONTRATO:\s*0*\d{6,}/.test(X))return 'EMPRESTIMO';
   if(/FINOTI/.test(X))return 'CONTADOR';
@@ -2545,6 +2591,7 @@ function _assunto(T,nomeN){const X=T+' '+nomeN;
   return '';}
 function _linhaOk(as,l){const t=l.tipo,L=_norm(l.lanc+' '+l.razao+' '+l.obs);
   if(!as)return true;
+  if(as==='NFCOMPRA')return !/PRO_LABORE|TRANSFERENCIA_PF|EMPRESTIMO|PLANO_SAUDE|CONTADOR|IMPOSTO|CARTAO/.test(t);
   if(as==='PROLAB')return t==='PRO_LABORE';
   if(as==='EMPRESTIMO')return t==='EMPRESTIMO';
   if(as==='CONTADOR')return t==='CONTADOR';
@@ -2586,16 +2633,16 @@ async function _planoNomes(md,key,st){
     const buf=new Uint8Array(await file.arrayBuffer());const hs=await _hashBytes(buf);if(vistos[hs]){dups.push({nome:n,igual:vistos[hs]});continue;}vistos[hs]=n;
     const ext=(n.match(/\.([^.]+)$/)||[,''])[1].toLowerCase(),nomeN=_norm(n);
     if(ext==='xlsx'||ext==='xls'||ext==='ofx'||ext==='csv'){if(/EXTRATO|LANC|ITAU/.test(nomeN))U.push({orig:n,ext,kind:'EXTRATO',ident:'ITAÚ - '+(/UNIFIC|SALDO/.test(nomeN)?'UNIFICADO COM SALDO':'LANÇAMENTOS'),tipo:'EXTRATO'});else naoId.push(n);continue;}
-    if(ext!=='pdf'){U.push({orig:n,ext,kind:'IMG',T:nomeN,vals:new Set(),nomeN,bytes:buf});continue;}
+    if(ext!=='pdf'){U.push({orig:n,ext,kind:'IMG',T:nomeN,vals:new Set(),nomeN,bytes:buf,hash:hs});continue;}
     let pdf=null;try{pdf=await lib.getDocument({data:buf.slice()}).promise;}catch(e){
-      if(e&&e.name==='PasswordException'){const ss=[...((n.match(/SENHA\D{0,4}(\d{3,14})/i)||[]).slice(1)),'28423','28423619','28423619000128'];
+      if(e&&e.name==='PasswordException'){const ss=[...((n.match(/SENHA\D{0,4}(\d{3,14})/i)||[]).slice(1)),'28423','28423619','28423619000128',...(S.senhasPdf||[])];
         for(const pw of ss){try{pdf=await lib.getDocument({data:buf.slice(),password:pw}).promise;break;}catch(e2){}}}}
     if(!pdf){naoId.push(n);continue;}
     const pags=[];for(let p=1;p<=pdf.numPages;p++){const pg=await pdf.getPage(p);const c=await pg.getTextContent();const t=_norm(c.items.map(x=>x.str).join(' ')).replace(/\s+/g,' ');
       const vals=new Set();(t.match(/\d{1,3}(?:\.\d{3})*,\d{2}/g)||[]).forEach(s=>vals.add(Math.round(parseBR(s)*100)));pags.push({t,vals});}
     const todasComp=pags.length>=2&&pags.every(p=>_ehCompTxt('',p.t));
-    if(todasComp){pags.forEach((p,k)=>U.push({orig:n,ext,kind:'PAG',page:k,npages:pags.length,T:p.t,vals:p.vals,nomeN:'',bytes:buf,split:true}));}
-    else{const T=pags.map(p=>p.t).join(' ');const vals=new Set();pags.forEach(p=>p.vals.forEach(v=>vals.add(v)));U.push({orig:n,ext,kind:'PAG',T,vals,nomeN,bytes:buf,txtRaw:T});}}
+    if(todasComp){pags.forEach((p,k)=>U.push({orig:n,ext,kind:'PAG',page:k,npages:pags.length,T:p.t,vals:p.vals,nomeN:'',bytes:buf,hash:hs,split:true}));}
+    else{const T=pags.map(p=>p.t).join(' ');const vals=new Set();pags.forEach(p=>p.vals.forEach(v=>vals.add(v)));U.push({orig:n,ext,kind:'PAG',T,vals,nomeN,bytes:buf,hash:hs,txtRaw:T});}}
   /* classifica */
   const usado={};const grupos={};const outros=[];
   const nfs=[];
@@ -2605,6 +2652,12 @@ async function _planoNomes(md,key,st){
         const l=linhas.find(l=>l.tipo==='TERCEIROS'&&l.c===u.c);if(l){u.linha=l.i;}continue;}
       const d=_parseDANFSe(T);u.tipo='NF EMITIDA';u.nf=+d.n||0;const cli=_norm(d.cli||'').replace(/\s+(LTDA|EIRELI|S\/?A|ME|EPP)\b.*$/,'').replace(/\s+COMUNICACAO$/,'').split(/\s+/).slice(0,2).join(' ');
       u.ident='NF '+d.n+' - '+(cli||'CLIENTE');u.valor=isNaN(d.bruto)?d.liq:d.bruto;nfs.push(u);continue;}
+    /* NOTA FISCAL DE COMPRA (DANFE): usa o que já foi lançado no painel (nota + compra no cartão) em vez de adivinhar pelo texto */
+    {const nf=_danfeDe(T);if(nf){const t=_terceiroDaNF(nf);const cp=t&&(S.comprasCartao||[]).find(x=>x.tk===t.k);
+      u.tipo='NF COMPRA';u.nfc={nf,t,cp};u.valor=nf.valor;u.c=Math.round(nf.valor*100);
+      u.ident='NF '+(nf.n||(t&&t.n)||'S-N')+' - '+_norm(nf.forn||(t&&t.forn)||'FORNECEDOR').replace(/\s+(LTDA|EIRELI|S\/?A|ME|EPP)\b.*$/,'').split(/\s+/).slice(0,3).join(' ').replace(/\s+(DE|DA|DO|DOS|DAS|E)$/,'')+' - COMPRA'+(cp?' NO CARTÃO':'');
+      if(!cp){const l=linhas.find(l=>l.c===u.c&&_linhaOk('NFCOMPRA',l)&&!usado[l.i+'|NF COMPRA']);if(l){usado[l.i+'|NF COMPRA']=1;u.linha=l.i;}}
+      continue;}}
     const m29=(u.nomeN||'').match(/NF\s*(\d+)/);
     if(/CONTAS|DEMONSTR/.test(u.nomeN||'')&&m29){u.tipo='DEMONSTRATIVO';u.nf=+m29[1];u.demo=true;nfs.push(u);continue;}
     const as=_assunto(T,u.nomeN||'');u.as=as;
@@ -2629,13 +2682,13 @@ async function _planoNomes(md,key,st){
   const catOrd=t=>t==='PRO_LABORE'?3:t==='TRANSFERENCIA_PF'?4:2;
   Object.keys(grupos).forEach(li=>{const l=linhas.find(x=>x.i==li);const G=grupos[li];
     const base=G.find(u=>u.tipo!=='COMPROVANTE')||G[0];const g=Object.assign({},base.g||{});G.forEach(u=>{if(u.g){for(const k in u.g)if(!g[k]&&u.g[k])g[k]=u.g[k];}});
-    let ident=base.tipo==='NF RECEBIDA'?base.ident:_identLinha(l,key,g);
-    const pri={'NF RECEBIDA':0,'GUIA':1,'BOLETO':1,'HOLERITE':2,'FOLHA ANALÍTICA':3,'COMPROVANTE':5};
+    let ident=/^NF (RECEBIDA|COMPRA)$/.test(base.tipo)?base.ident:_identLinha(l,key,g);
+    const pri={'NF RECEBIDA':0,'NF COMPRA':0,'GUIA':1,'BOLETO':1,'HOLERITE':2,'FOLHA ANALÍTICA':3,'COMPROVANTE':5};
     G.sort((a,b)=>(pri[a.tipo]??4)-(pri[b.tipo]??4));
     G.forEach((u,k)=>{let tipo=u.tipo;if(tipo==='COMPROVANTE'&&l.debAut)tipo='COMPROVANTE DÉBITO AUTOMÁTICO';
       out.push({u,ident,valor:l.valor,tipo,ord:[catOrd(l.tipo),l.i,k]});});});
   /* sem lançamento no extrato (ex.: guia ainda a pagar) */
-  U.filter(u=>u.kind!=='EXTRATO'&&u.linha==null&&!nfs.includes(u)&&u.tipo!=='NF RECEBIDA').forEach(u=>{
+  U.filter(u=>u.kind!=='EXTRATO'&&u.linha==null&&!nfs.includes(u)&&u.tipo!=='NF RECEBIDA'&&u.tipo!=='NF COMPRA').forEach(u=>{
     const g=u.g||{};let ident='';const T=u.T||'';
     if(u.as==='DAS'){const pc=T.match(/PARCELA:?\s*(\d{1,2})\/(\d{2,3})/);ident=pc?'DAS PARCELAMENTO - PARCELA '+pc[1].padStart(2,'0')+'-'+pc[2]:'DAS SIMPLES - COMP '+(g.comp||_compAnterior(key));}
     else if(u.as==='DARF')ident='DARF'+(g.inss?' INSS':'')+(g.cod?' '+g.cod:'')+(g.comp?' - COMP '+g.comp:'');
@@ -2643,16 +2696,18 @@ async function _planoNomes(md,key,st){
     else if(u.as==='CONTADOR')ident='CONTADOR FINOTI - '+M3+'-2026';
     else if(u.as==='PLANO')ident='PLANO DE SAÚDE BRADESCO - '+M3+'-2026';
     else if(u.as==='PROLAB')ident='PRÓ-LABORE - COMP '+(g.comp||_compAnterior(key));
-    else if(u.as==='CARTAO')ident='CARTÃO DE CRÉDITO - FATURA';
+    else if(u.as==='CARTAO'){const fin=(T.match(/XXXX[.\s]*(\d{4})\b/)||[])[1];ident='CARTÃO DE CRÉDITO'+(fin?' FINAL '+fin:'')+' - FATURA'+(/NAO POSSUI VALOR A SER PAGO|TOTAL DESTA FATURA\s*0,00/.test(T)?' - SEM VALOR A PAGAR':'');}
     if(!ident){naoId.push(u.orig+(u.split?' (pág. '+(u.page+1)+')':''));return;}
     out.push({u,ident,valor:u.valor||null,tipo:u.tipo,ord:[5,0,0]});});
   /* NF recebida sem pagamento no extrato */
-  U.filter(u=>u.tipo==='NF RECEBIDA'&&u.linha==null).forEach(u=>out.push({u,ident:u.ident,valor:u.valor,tipo:u.tipo,ord:[5,0,0]}));
+  U.filter(u=>(u.tipo==='NF RECEBIDA'||u.tipo==='NF COMPRA')&&u.linha==null).forEach(u=>out.push({u,ident:u.ident,valor:u.valor,tipo:u.tipo,ord:[5,0,0]}));
   /* pró-labore: holerite/folha sem valor casado entram com o grupo do pró-labore */
   out.sort((a,b)=>a.ord[0]-b.ord[0]||a.ord[1]-b.ord[1]||a.ord[2]-b.ord[2]);
   const usados=new Set();
   out.forEach((o,k)=>{const nn=String(k+1).padStart(2,'0');
-    let nome=_fnSafe(nn+' - '+M3+' - '+o.ident+(o.valor?' - '+_vfmt(o.valor):'')+' - '+o.tipo)+'.'+o.u.ext;
+    let nome=_fnSafe(nn+' - '+M3+' - '+o.ident+(o.valor?' - '+_vfmt(o.valor):'')+' - '+(o.tipo==='NF COMPRA'?'NOTA FISCAL':o.tipo))+'.'+o.u.ext;
+    /* nome corrigido à mão pelo Eduardo na janela de organizar: vale sempre para este arquivo */
+    o.mk=o.u.hash?(o.u.hash+(o.u.split?':'+o.u.page:'')):null;if(o.mk&&S.nomesManuais&&S.nomesManuais[o.mk]){o.auto=nome;nome=_fnSafe((''+S.nomesManuais[o.mk]).replace(/\.[^.]+$/,''))+'.'+o.u.ext;o.manual=true;}
     while(usados.has(nome.toLowerCase()))nome=nome.replace(/(\.[^.]+)$/,' (2)$1');usados.add(nome.toLowerCase());o.novo=nome;});
   const splits=[...new Set(U.filter(u=>u.split).map(u=>u.orig))];
   return {itens:out,dups,naoId,splits};}
@@ -2664,11 +2719,11 @@ async function organizarNomesMes(keyArg,auto){const key=keyArg||FECHA.mes||mesAt
     const md=(auto&&auto.md)||await pastaDoMes(dir,key);st('lendo os arquivos da pasta '+md.name+'...');
     const P=await _planoNomes(md,key,st);_NOMES_NOVOS=_mapaNomes(P,key);
     const muda=P.itens.filter(o=>o.u.split||o.novo!==o.u.orig);
-    if(!muda.length&&!(auto&&auto.dest)&&(auto||!P.naoId.length)){st('');if(auto)return {n:0,naoId:P.naoId,splits:[]};alert('A pasta '+md.name+' já está organizada.');return;}
+    if(!muda.length&&auto&&!auto.dest){st('');return {n:0,naoId:P.naoId,splits:[]};}
     const esc=s=>(''+s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
     let h='<div style="max-height:52vh;overflow:auto;border:1px solid var(--line);border-radius:8px"><table style="width:100%;border-collapse:collapse;font-size:11.5px">';
-    h+='<tr style="background:#f6f8fa;text-align:left"><th style="padding:4px 6px">Nome atual</th><th></th><th style="padding:4px 6px">Nome novo</th></tr>';
-    P.itens.forEach(o=>{const c=/COMPROVANTE/.test(o.tipo)?'background:#f4f8ff':'';h+=`<tr style="border-top:1px solid var(--line);${c}"><td style="padding:3px 6px;color:#666">${esc(o.u.orig)}${o.u.split?' <b>(pág. '+(o.u.page+1)+')</b>':''}</td><td>→</td><td style="padding:3px 6px;font-weight:600;color:#14532d">${esc(o.novo)}</td></tr>`;});
+    h+='<tr style="background:#f6f8fa;text-align:left"><th style="padding:4px 6px">Nome atual</th><th></th><th style="padding:4px 6px">Nome novo <span style="font-weight:400;color:#666">(pode corrigir à mão — o painel guarda a correção)</span></th></tr>';
+    P.itens.forEach(o=>{const c=/COMPROVANTE/.test(o.tipo)?'background:#f4f8ff':'';h+=`<tr style="border-top:1px solid var(--line);${c}"><td style="padding:3px 6px;color:#666">${esc(o.u.orig)}${o.u.split?' <b>(pág. '+(o.u.page+1)+')</b>':''}</td><td>→</td><td style="padding:3px 6px"><input class="org-nm" data-i="${P.itens.indexOf(o)}" value="${esc(o.novo).replace(/"/g,'&quot;')}" style="width:100%;min-width:330px;font-weight:600;color:#14532d;font-size:11.5px;padding:2px 4px;border:1px solid ${o.manual?'#b58a00':'var(--line)'};border-radius:4px" title="${o.manual?'Nome corrigido à mão':'Clique para corrigir o nome'}"></td></tr>`;});
     h+='</table></div>';
     if(P.splits.length)h+='<div style="font-size:11.5px;margin-top:6px">📑 Separado em 1 arquivo por comprovante: <b>'+P.splits.map(esc).join(', ')+'</b> (o PDF original fica guardado com o nome "99 - '+_MES3(key)+' - COMPROVANTES DO MÊS - TODOS JUNTOS - ORIGINAL").</div>';
     if(P.dups.length)h+='<div style="font-size:11.5px;color:#b58a00;margin-top:4px">Arquivos iguais (fica só 1): '+P.dups.map(d=>esc(d.nome)+' = '+esc(d.igual)).join('; ')+'</div>';
@@ -2682,8 +2737,11 @@ async function organizarNomesMes(keyArg,auto){const key=keyArg||FECHA.mes||mesAt
         else if(!data){const f=await (await md.getFileHandle(o.u.orig)).getFile();data=new Uint8Array(await f.arrayBuffer());}
         await _saveInto(auto.dest,o.novo,data);log.push([o.u.orig,o.novo]);}
       return {n:log.length,naoId:P.naoId,splits:P.splits,dups:P.dups};}
-    const ok=auto?'ren':await _janela('🗂️ Organizar nomes — '+(FULL[key]||key)+'/2026',h,[{txt:'Cancelar',valor:false},{txt:'✅ Organizar',cls:'btn-excel',acao:()=>((document.querySelector('input[name=orgmodo]:checked')||{}).value||'ren')}]);
+    const ok=auto?'ren':await _janela('🗂️ Organizar nomes — '+(FULL[key]||key)+'/2026',h,[{txt:'Cancelar',valor:false},{txt:'✅ Organizar',cls:'btn-excel',acao:()=>{window._ORG_EDIT={};document.querySelectorAll('.org-nm').forEach(e=>{window._ORG_EDIT[e.dataset.i]=e.value;});return ((document.querySelector('input[name=orgmodo]:checked')||{}).value||'ren');}}]);
     if(!ok){st('');return;}const ren=ok==='ren';
+    /* nomes corrigidos à mão na janela */
+    if(!auto&&window._ORG_EDIT){let mud=false;P.itens.forEach((o,i)=>{let v=window._ORG_EDIT[i];if(v==null)return;v=_fnSafe((''+v).replace(/\.[^.]+$/,''));if(!v)return;v+='.'+o.u.ext;if(v===o.novo)return;
+       o.novo=v;if(o.mk){if(!S.nomesManuais)S.nomesManuais={};if(o.auto===v||(!o.manual&&false))delete S.nomesManuais[o.mk];else S.nomesManuais[o.mk]=v;mud=true;}});window._ORG_EDIT=null;if(mud){persist();_NOMES_NOVOS=_mapaNomes(P,key);}}
     if(P.splits.length){st('carregando o separador de PDF...');await _loadScriptAny(['https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js','https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js','https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js'],()=>!!window.PDFLib);}
     const srcPdf={};let feitos=0;const log=[];
     /* 1) grava tudo com nome temporário (evita conflito quando um nome novo = nome antigo de outro arquivo) */
@@ -3006,7 +3064,9 @@ async function _arqsPastaMes(m,mdForce){const md=mdForce||await _dirMesSilencios
   return {md,arqs:out.sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR'))};}
 /* lê cada página: texto + valores em R$ encontrados; detecta arquivos duplicados */
 async function _hashBytes(b){try{const d=await crypto.subtle.digest('SHA-256',b);return [...new Uint8Array(d)].map(x=>x.toString(16).padStart(2,'0')).join('');}catch(e){return b.length+':'+Array.from(b.slice(0,64)).join(',')+':'+Array.from(b.slice(-64)).join(',');}}
-function _senhasCandidatas(arqs){const s=new Set();(arqs||[]).forEach(a=>{const m=_norm(a.nome).match(/SENHA\D{0,4}(\d{3,12})/);if(m)s.add(m[1]);});['28423','28423619','28423619000128','199132','19913291801'].forEach(x=>s.add(x));return [...s];}
+function _senhasCandidatas(arqs){const s=new Set();(arqs||[]).forEach(a=>{const m=_norm(a.nome).match(/SENHA\D{0,4}(\d{3,12})/);if(m)s.add(m[1]);});['28423','28423619','28423619000128','199132','19913291801'].forEach(x=>s.add(x));(S.senhasPdf||[]).forEach(x=>s.add(''+x));return [...s];}
+function configSenhasPdf(){const atual=(S.senhasPdf||[]).join(', ');const v=prompt('Senhas para abrir PDFs protegidos da pasta (boletos, faturas).\nO painel já tenta sozinho o início do CNPJ (28423). Se algum arquivo usar outra senha, escreva aqui, separando por vírgula:',atual);if(v===null)return;
+ S.senhasPdf=v.split(/[,;\s]+/).map(x=>x.trim()).filter(Boolean).slice(0,20);persist();alert(S.senhasPdf.length?('Guardei '+S.senhasPdf.length+' senha(s). Vou tentar todas quando um PDF pedir senha.'):'Sem senhas extras. Continuo tentando o início do CNPJ.');}
 async function _unidadesDosArquivos(arqs,st){const lib=await _loadPdfjs();const U=[],F=[],dups=[];const vistos={};
   for(let i=0;i<arqs.length;i++){const a=arqs[i];st&&st('lendo '+(i+1)+'/'+arqs.length+': '+a.nome);
     let file;try{file=await a.handle.getFile();}catch(e){continue;}
@@ -3086,13 +3146,16 @@ function _documentos(U,F,m){const G=[];const contas=_contasDoMesPdf(m);
 function _casarComprovantes(D,G){let seq=0;const anexos=[];const usada=new Set();
   const ehNF=g=>/DANFSE|NFS-?E|NOTA FISCAL DE SERVI/.test(g.txt);
   const ehRecibo=g=>_RECIBO_RE.test(g.txt);
+  /* notas fiscais de COMPRA (DANFE): cruza com o que foi lançado no painel (nota de fornecedor + compra no cartão) */
+  G.forEach(g=>{if(ehNF(g))return;const nf=_danfeDe(g.corpo||g.txt);if(!nf)return;const t=_terceiroDaNF(nf);g.nfc={nf,t,cp:t?(S.comprasCartao||[]).find(x=>x.tk===t.k)||null:null,c:Math.round(nf.valor*100)};});
   /* "dono" de cada documento = lançamento de MAIOR valor que aparece nele (guia com principal + juros vai para o total) */
   const saidasC=D.linhas.filter(l=>l.valor<0&&l.tipo!=='ENTRADA').map(l=>Math.round(-l.valor*100));
   const dono=g=>{let mx=0;g.vals.forEach(v=>{if(saidasC.includes(v)&&v>mx)mx=v;});return mx;};
   D.linhas.forEach(l=>{
     if(l.tipo==='ENTRADA'||l.valor>0)return;
     const precisa=!!_PRECISA_COMP[l.tipo];const cent=Math.round(Math.abs(l.valor)*100);
-    const cand=G.filter(g=>!usada.has(g)&&g.vals.has(cent)&&!ehNF(g));
+    /* nota de compra paga no cartão não casa com saída do extrato (quem sai é a fatura); as demais só casam pelo total da nota */
+    const cand=G.filter(g=>!usada.has(g)&&g.vals.has(cent)&&!ehNF(g)&&!(g.nfc&&(g.nfc.cp||g.nfc.c!==cent)));
     if(!cand.length){l.status=precisa?'falta':'na';return;}
     cand.sort((a,b)=>(ehRecibo(b)?1:0)-(ehRecibo(a)?1:0));
     const prim=cand[0];usada.add(prim);seq++;l.comp='C-'+String(seq).padStart(2,'0');const docs=[prim];
@@ -3113,8 +3176,17 @@ function _casarComprovantes(D,G){let seq=0;const anexos=[];const usada=new Set()
   /* pagamentos repetidos no extrato (mesmo valor, mesma categoria) */
   const vistos={};D.linhas.forEach(l=>{if(l.valor>=0||l.tipo==='TRANSFERENCIA_PF'||l.tipo==='PRO_LABORE')return;const k=l.tipo+'|'+Math.round(-l.valor*100);
     if(vistos[k]){l.dup=vistos[k];vistos[k].dup=vistos[k].dup||l;}else vistos[k]=l;});
+  /* documentos identificados que NÃO têm saída no extrato do mês: nota de compra no cartão / sem pagamento localizado, e fatura de cartão zerada */
+  const infos=[];let ix=0;const cod=()=>'N-'+String(++ix).padStart(2,'0');
+  const nfCompras=G.filter(g=>g.nfc&&!g.f.outroMes).map(g=>{const a=anexos.find(a=>a.docs.includes(g));return {g,nf:g.nfc.nf,t:g.nfc.t,cp:g.nfc.cp,linha:a?a.linha:null,cod:a?a.cod:null};});
+  nfCompras.filter(x=>!x.linha&&!usada.has(x.g)).forEach(x=>{usada.add(x.g);const cp=x.cp,t=x.t;x.cod=cod();
+    const sub=cp?('Compra paga no cartão de crédito'+(/sem identificação|removido/.test(_cartaoNome(cp.cid))?'':' '+_cartaoNome(cp.cid))+' - '+(cp.n>1?cp.n+'x de '+_brlP(+cp.vals[0]||0):'à vista')+' - 1ª parcela na fatura de '+_ymLabel(cp.m0)+' (não sai do extrato deste mês)')
+      :(t&&t.pg?('Paga em '+t.pg.data+(t.pg.fp?' - '+t.pg.fp:'')+' (marcado como pago no painel)'):'Sem pagamento localizado no extrato deste mês');
+    infos.push({cod:x.cod,titulo:'Nota fiscal de compra - NF '+(x.nf.n||'s/n')+' - '+x.nf.forn,sub,valor:x.nf.valor,rod:cp?'cartão de crédito':'',us:x.g.pages});});
+  G.filter(g=>!usada.has(g)&&!g.f.outroMes&&/FATURA/.test(g.txt)&&/NAO POSSUI VALOR A SER PAGO|TOTAL DESTA FATURA\s*0,00/.test(g.txt)).forEach(g=>{usada.add(g);const fin=(g.txt.match(/XXXX[.\s]*(\d{4})\b/)||[])[1];
+    infos.push({cod:cod(),titulo:'Fatura do cartão de crédito'+(fin?' final '+fin:'')+' - sem valor a pagar',sub:'Fatura zerada neste mês: não há pagamento a conferir.',valor:null,rod:'',us:g.pages});});
   const outros=[].concat(...G.filter(g=>!usada.has(g)&&!g.f.outroMes).map(g=>g.pages));
-  return {anexos,nfAnexos,outros};}
+  return {anexos,nfAnexos,outros,infos,nfCompras};}
 
 
 /* IRRF oficial do mês (guia paga ou valor informado pelo contador); null se só existir a estimativa */
@@ -3229,6 +3301,7 @@ function _relatorioPDF(D,C3,paginas){const {jsPDF}=window.jspdf;const doc=new js
     ['3. Transferências à pessoa física','detalhe do mês, limite de R$ 50 mil e IRRF ano a ano',paginas.pf],
     ['4. Notas fiscais do mês','bruto, ISS retido, líquido e recebimento',paginas.notas],['5. Conferência de pagamentos','cada saída x comprovante',paginas.conf],
     ['6. Comprovantes (anexos)',C3.anexos.length+' comprovante(s) identificado(s)',paginas.anexos],['7. Notas fiscais (DANFSe)',C3.nfAnexos.length+' nota(s)',paginas.nfs],
+    ...((C3.infos&&C3.infos.length)?[['7.1 Notas de compra e faturas sem saída no mês',C3.infos.length+' documento(s) identificado(s) (compra no cartão, fatura zerada)',paginas.infos]]:[]),
     ['8. Outros documentos da pasta',C3.outros.length+' página(s) sem lançamento correspondente',paginas.outros]];
   doc.autoTable({startY:y+3,head:[['Seção','O que tem','Pág.']],body:toc.map(r=>[_pt(r[0]),_pt(r[1]),r[2]?String(r[2]):'-']),theme:'striped',headStyles:{fillColor:NAVY,fontSize:8},
     styles:{fontSize:8,cellPadding:2},columnStyles:{2:{halign:'center',cellWidth:15},0:{fontStyle:'bold'}},margin:{left:12,right:12},
@@ -3237,12 +3310,11 @@ function _relatorioPDF(D,C3,paginas){const {jsPDF}=window.jspdf;const doc=new js
   const chk=['Comprovantes encontrados para '+okC+' pagamento(s)'+(faltaC?' - FALTAM '+faltaC+' (ver seção 4)':' - nenhum faltando'),
     D.notas.length+' nota(s) fiscal(is): '+D.notas.filter(n=>n.recebido).length+' recebida(s)',
     ...(()=>{const dl=D.linhas.filter(l=>l.dup&&l.valor<0);const vs=[...new Set(dl.map(l=>_brlP(-l.valor)))];return vs.length?['ATENÇÃO: pagamento(s) com o mesmo valor 2x no extrato: '+vs.join(', ')+' - confira se não pagou em duplicidade']:['Nenhum pagamento repetido no extrato'];})(),
-    (C3.dups&&C3.dups.length)?('Arquivos duplicados na pasta (ignorados): '+C3.dups.map(d=>d.nome).join(', ')):'Nenhum arquivo duplicado na pasta',
     (((C3.extratoOrig||{}).pages||[]).length?'Extrato original do banco anexado logo após o extrato categorizado (seção 2.1)':'ATENÇÃO: extrato original do banco (PDF) não encontrado na pasta'),
     ...((C3.ilegiveis&&C3.ilegiveis.length)?['Arquivos que não consegui abrir: '+C3.ilegiveis.join(', ')]:[]),
     ...((C3.outroMes&&C3.outroMes.length)?['Arquivos de outro mês na pasta (ignorados): '+C3.outroMes.map(o=>o.nome+' -> '+o.mes).join(', ')]:[]),
     'Transferências à PF separadas do pró-labore',D.temExtrato?'Extrato bancário do Itaú incluído na íntegra (sem as linhas internas de aplicação automática)':'Sem extrato do banco ainda: lista feita com o que foi marcado como pago no painel'];
-  const alerta=faltaC||D.linhas.some(l=>l.dup)||(C3.dups&&C3.dups.length);doc.setFillColor(alerta?255:234,alerta?247:245,alerta?230:238);doc.setDrawColor(...(alerta?AMB:GREEN));doc.roundedRect(12,y,W-24,8+chk.length*5,2,2,'FD');
+  const alerta=faltaC||D.linhas.some(l=>l.dup);doc.setFillColor(alerta?255:234,alerta?247:245,alerta?230:238);doc.setDrawColor(...(alerta?AMB:GREEN));doc.roundedRect(12,y,W-24,8+chk.length*5,2,2,'FD');
   doc.setFont('helvetica','bold');doc.setFontSize(8.5);doc.text('Conferência automática',16,y+5.5);doc.setFont('helvetica','normal');doc.setFontSize(8);
   chk.forEach((t,i)=>{const s=_pt(t);if(/^ATEN|^Arquivos (dup|de outro|que n)/.test(s))doc.setTextColor(...RED);doc.text('- '+(s.length>125?s.slice(0,122)+'...':s),16,y+10.5+i*5);doc.setTextColor(0);});
   /* EXTRATO */
@@ -3283,12 +3355,31 @@ function _relatorioPDF(D,C3,paginas){const {jsPDF}=window.jspdf;const doc=new js
     didDrawCell:d=>{if(d.section==='body'&&d.column.index===6&&D.notas[d.row.index]&&D.notas[d.row.index].comp)links.push({page:doc.internal.getCurrentPageInfo().pageNumber,x:d.cell.x,y:d.cell.y,w:d.cell.width,h:d.cell.height,alvo:D.notas[d.row.index].comp});}});
   doc.setFontSize(7.5);doc.setTextColor(...GRAY);doc.text('Bruto = valor fiscal (base do Simples). Líquido = valor que caiu na conta (bruto - ISS retido pelo tomador).',12,doc.lastAutoTable.finalY+5);doc.setTextColor(0);
   /* 4.1 CONTRATAÇÃO DE TERCEIROS (notas tomadas) */
-  {const TT=(S.terceiros||[]).filter(t=>t.mes===D.m);if(TT.length){let yy=doc.lastAutoTable.finalY+13;doc.setFont('helvetica','bold');doc.setFontSize(11);doc.setTextColor(...NAVY);doc.text('4.1 Contratação de terceiros (notas recebidas de fornecedores e pagas)',12,yy);doc.setTextColor(0);doc.setFont('helvetica','normal');
-    const tb=TT.map(t=>{const pg=_pagtoTerceiroQualquer(t);return [String(t.n),_pt(t.forn),_pt(t.cnpj||'-'),_pt(t.data||''),_brlP(t.valor),pg?(pg.cartao?pg.pdf:pg.total?('PAGO '+pg.data.slice(0,5)+(pg.painel?' (painel)':'')):_pt(pg.txt.replace(/\/\d{4}$/,''))):'sem pagamento no extrato'];});
-    tb.push(['','TOTAL','','',_brlP(TT.reduce((a,t)=>a+(+t.valor||0),0)),'']);
-    doc.autoTable({startY:yy+3,head:[['NF','Fornecedor','CNPJ','Emissão','Valor','Pagamento']],body:tb,theme:'striped',headStyles:{fillColor:NAVY,fontSize:7.6},styles:{fontSize:7.8,cellPadding:2},
-      columnStyles:{0:{halign:'center',cellWidth:11},4:{halign:'right'},5:{halign:'center'}},margin:{left:12,right:12,top:18},
-      didParseCell:d=>{if(d.section==='body'&&d.row.index===tb.length-1)d.cell.styles.fontStyle='bold';if(d.section==='body'&&d.column.index===5)d.cell.styles.textColor=(tb[d.row.index][5]||'').startsWith('PAGO')?GREEN:AMB;}});}}
+  {/* 4.1 serviços de terceiros (NFS-e) · 4.2 aquisição de bens e equipamentos (NF-e) — separados a pedido do Eduardo (01/12/2026) */
+   const TT=(S.terceiros||[]).filter(t=>t.mes===D.m);const NFC=(C3&&C3.nfCompras)||[];
+   const pgTxt=(t,x)=>{const cp=(S.comprasCartao||[]).find(c=>c.tk===t.k);
+     if(cp){const nm=_cartaoNome(cp.cid);return 'Cartão'+(/sem identificação|removido/.test(nm)?'':' '+nm)+' - '+(cp.n>1?cp.n+'x - 1ª parc. fatura ':'à vista - fatura de ')+_ymLabel(cp.m0);}
+     if(x&&x.linha)return 'PAGO '+x.linha.data.slice(0,5)+' - '+(/PIX/.test(_norm(x.linha.lanc))?'PIX':/BOLETO/.test(_norm(x.linha.lanc))?'boleto':'à vista');
+     const pg=_pagtoTerceiroQualquer(t);return pg?(pg.total?('PAGO '+pg.data.slice(0,5)+(t.pg&&t.pg.fp?' - '+t.pg.fp:'')+(pg.painel?' (painel)':'')):pg.txt.replace(/\/\d{4}$/,'')):'sem pagamento no extrato';};
+   const tabela=(titulo,head,rows,total,colPg,estilos)=>{let yy=doc.lastAutoTable.finalY+13;if(yy>262){doc.addPage();head();yy=26;}doc.setFont('helvetica','bold');doc.setFontSize(11);doc.setTextColor(...NAVY);doc.text(_pt(titulo),12,yy);doc.setTextColor(0);doc.setFont('helvetica','normal');
+     const tb=rows.map(r=>r.map(c=>_pt(c)));const tot=head.map(()=>'');tot[1]='TOTAL';tot[colPg-1]=_brlP(total);tb.push(tot);
+     doc.autoTable({startY:yy+3,head:[head],body:tb,theme:'striped',headStyles:{fillColor:NAVY,fontSize:7.6},styles:{fontSize:7.8,cellPadding:2},columnStyles:estilos,margin:{left:12,right:12,top:18},
+       didParseCell:d=>{if(d.section==='body'&&d.row.index===tb.length-1)d.cell.styles.fontStyle='bold';if(d.section==='body'&&d.column.index===colPg)d.cell.styles.textColor=(tb[d.row.index][colPg]||'').startsWith('PAGO')?GREEN:AMB;}});};
+   const serv=TT.filter(t=>_tipoT(t)==='servico');
+   if(serv.length)tabela('4.1 Contratação de serviços de terceiros (notas de serviço recebidas)',['NF','Fornecedor','CNPJ','Emissão','Valor','Pagamento'],
+     serv.map(t=>[String(t.n),t.forn,t.cnpj||'-',t.data||'',_brlP(t.valor),pgTxt(t,null)]),serv.reduce((a,t)=>a+(+t.valor||0),0),5,{0:{halign:'center',cellWidth:18},4:{halign:'right',cellWidth:24},5:{halign:'center',cellWidth:40}});
+   /* bens: notas de produto lançadas no painel + DANFEs da pasta que não foram lançadas */
+   const bens=TT.filter(t=>_tipoT(t)==='produto').map(t=>{const x=NFC.find(x=>x.t===t)||null;const cp=(S.comprasCartao||[]).find(c=>c.tk===t.k);const ce=(S.contasExtra||[]).find(c=>c.tk===t.k);
+     const prod=(cp&&cp.prod)||(ce&&ce.prod)||t.prod||(x&&x.nf.prod)||'';const cat=(cp&&cp.cat)||(ce&&ce.cat)||'';return [String(t.n),t.forn,prod+(cat?(prod?' - ':'')+cat:''),t.data||'',_brlP(t.valor),pgTxt(t,x),+t.valor||0];});
+   NFC.filter(x=>!x.t).forEach(x=>bens.push([String(x.nf.n||'-'),x.nf.forn||('CNPJ '+x.nf.cnpj),x.nf.prod||'',x.nf.data||'',_brlP(x.nf.valor),x.linha?('PAGO '+x.linha.data.slice(0,5)+' - '+(/PIX/.test(_norm(x.linha.lanc))?'PIX':/BOLETO/.test(_norm(x.linha.lanc))?'boleto':'à vista')):'sem pagamento no extrato',x.nf.valor]));
+   if(bens.length)tabela('4.2 Aquisição de bens e equipamentos (notas de compra de produto)',['NF','Fornecedor','Produto / classificação','Emissão','Valor','Pagamento'],
+     bens.map(r=>r.slice(0,6)),bens.reduce((a,r)=>a+r[6],0),5,{0:{halign:'center',cellWidth:18},3:{cellWidth:19},4:{halign:'right',cellWidth:24},5:{halign:'center',cellWidth:44}});
+   /* parcelas de compras que caem nas faturas de cartão deste mês (liga a nota ao pagamento da fatura) */
+   {const ym=2026*12+MORDER.indexOf(D.m);const pc=[];(S.comprasCartao||[]).forEach(x=>{const k=ym-x.m0+1;if(k>=1&&k<=x.n)pc.push([x.desc+(x.prod?' - '+x.prod:''),_cartaoNome(x.cid),x.n>1?(k+'/'+x.n):'à vista',_brlP(+x.vals[k-1]||0),+x.vals[k-1]||0]);});
+    if(pc.length){let yy=doc.lastAutoTable.finalY+13;if(yy>262){doc.addPage();head();yy=26;}doc.setFont('helvetica','bold');doc.setFontSize(11);doc.setTextColor(...NAVY);doc.text(_pt('4.3 Compras parceladas dentro das faturas de cartão deste mês'),12,yy);doc.setTextColor(0);doc.setFont('helvetica','normal');
+      const tb=pc.map(r=>r.slice(0,4).map(c=>_pt(c)));tb.push(['TOTAL','','',_brlP(pc.reduce((a,r)=>a+r[4],0))]);
+      doc.autoTable({startY:yy+3,head:[['Compra','Cartão','Parcela','Valor']],body:tb,theme:'striped',headStyles:{fillColor:NAVY,fontSize:7.6},styles:{fontSize:7.8,cellPadding:2},columnStyles:{2:{halign:'center',cellWidth:20},3:{halign:'right',cellWidth:26}},margin:{left:12,right:12,top:18},
+        didParseCell:d=>{if(d.section==='body'&&d.row.index===tb.length-1)d.cell.styles.fontStyle='bold';}});}}}
   /* CONFERÊNCIA */
   y=doc.lastAutoTable.finalY+14;doc.setFont('helvetica','bold');doc.setFontSize(15);doc.setTextColor(...NAVY);secs.conf=doc.internal.getCurrentPageInfo().pageNumber;doc.text('5. Conferência de pagamentos x comprovantes',12,y);doc.setTextColor(0);
   const cf=D.linhas.filter(l=>l.valor<0).map(l=>[_pt(l.data.slice(0,5)),_pt(l.obs||l.lanc),_brlP(l.valor),
@@ -3327,7 +3418,7 @@ async function gerarPdfMes(m,auto){if(RO)return;m=m||mesAtivo;if(!m){alert('Esco
     /* 1ª passada só para saber quantas páginas o relatório tem */
     let R=_relatorioPDF(D,C3,{});const N=R.n;
     const pag={extrato:R.secs.extrato,extOrig:R.secs.extOrig,pf:R.secs.pf,notas:R.secs.notas,conf:R.secs.conf};let p=N+1;
-    if(C3.anexos.length){pag.anexos=p;C3.anexos.forEach(a=>p+=a.us.length);}if(C3.nfAnexos.length){pag.nfs=p;C3.nfAnexos.forEach(a=>p+=a.us.length);}if(C3.outros.length){pag.outros=p;p+=C3.outros.length;}
+    if(C3.anexos.length){pag.anexos=p;C3.anexos.forEach(a=>p+=a.us.length);}if(C3.nfAnexos.length){pag.nfs=p;C3.nfAnexos.forEach(a=>p+=a.us.length);}if(C3.infos&&C3.infos.length){pag.infos=p;C3.infos.forEach(a=>p+=a.us.length);}if(C3.outros.length){pag.outros=p;p+=C3.outros.length;}
     R=_relatorioPDF(D,C3,pag);
     st('anexando comprovantes...');
     const {PDFDocument,StandardFonts,rgb,degrees,PDFName,PDFNumber,PDFArray}=PDFLib;
@@ -3393,10 +3484,11 @@ async function gerarPdfMes(m,auto){if(RO)return;m=m||mesAtivo;if(!m){alert('Esco
     for(const a of C3.anexos){const l=a.linha;let n=0;
       for(let di=0;di<a.docs.length;di++){const g=a.docs[di];
         for(let k=0;k<g.pages.length;k++){const u=g.pages[k];n++;
-          const tit=(di===0?'':'Guia / documento - ')+(l.obs||l.lanc)+(k>0?' (continuação)':'');
+          const tit=(g.nfc?('Nota fiscal de compra - NF '+(g.nfc.nf.n||'s/n')+' - '+g.nfc.nf.forn+' - '):(di===0?'':'Guia / documento - '))+(l.obs||l.lanc)+(k>0?' (continuação)':'');
           const rod=di===0&&k===0?('PG '+l.data+(l.dup?' - ATENÇÃO: valor repetido no extrato':'')):(k>0?'página '+(k+1)+' de '+g.pages.length+' do mesmo documento':'mesmo valor do lançamento'+(g.porNome?' (identificado pelo nome do arquivo)':''));
           const pg=await paginaAnexo(n>1?a.cod+' ('+n+')':a.cod,tit,'Extrato: '+l.data+' - '+l.lanc+(l.razao?' - '+l.razao:''),l.valor,rod,u,l.dup?rgb(.72,.47,.12):VERDE);if(n===1)alvo[a.cod]=pg;}}}
     for(const a of C3.nfAnexos){const n=a.nota;let first=true;for(const u of a.us){await paginaAnexo(first?a.cod:a.cod+' (cont.)','DANFSe nº '+n.n+' - '+n.cli,'Bruto '+_brlP(n.bruto)+' - ISS retido '+_brlP(n.bruto-n.liq)+' - líquido '+_brlP(n.liq),n.liq,n.recebido?'recebida '+(n.recebidoEm||n.data||''):'a receber',u,AZUL);if(first)alvo[a.cod]=out.getPage(out.getPageCount()-1);first=false;}}
+    for(const a of (C3.infos||[])){let first=true;for(const u of a.us){await paginaAnexo(first?a.cod:a.cod+' (cont.)',a.titulo,a.sub,a.valor,a.rod||'',u,AZUL);first=false;}}
     let ox=0;for(const u of C3.outros){ox++;await paginaAnexo('D-'+String(ox).padStart(2,'0'),'Documento da pasta sem lançamento correspondente','Não achei no extrato um valor igual a este documento. Confira se é deste mês.',null,'',u,CINZA);}
     /* links internos (código -> página do anexo; sumário -> seção) */
     const pages=out.getPages();const k=2.834645669;
