@@ -188,6 +188,7 @@ body.discreet .bar-fill{color:rgba(255,255,255,.30) !important}
  <div class="card" id="divlucro-card" style="margin-top:15px"></div>
 
  <div class="section-title" id="mes-contas">Contas e notas</div>
+ <div id="mes-switch" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:-4px 0 10px;font-size:12px;color:var(--muted)"></div>
  <div class="grid row2">
    <div class="card"><h2>Contas a pagar</h2>
      <div class="desc">Por ordem de vencimento · marque conforme pagar · <span class="tag doc">doc</span> <span class="tag est">estimado</span> <span class="tag rec">recorrente</span></div>
@@ -402,11 +403,11 @@ body.discreet .bar-fill{color:rgba(255,255,255,.30) !important}
  </div>
 </div>
 <div class="modal-bg" id="mesarq-modal" style="display:none">
- <div class="modal-card">
-   <div class="modal-h">📅 Meses anteriores</div>
-   <div class="desc">Situação de cada mês fechado. Dá para dar baixa, corrigir valores e incluir contas — os meses seguintes são atualizados. Mês já enviado ao contador pede autorização.</div>
+ <div class="modal-card" style="width:min(980px,96vw);max-width:96vw">
+   <div class="modal-h">📅 Meses anteriores — ver e alterar</div>
+   <div class="desc">Tudo de cada mês fechado: contas, notas emitidas e notas de fornecedores. Dá para incluir, alterar, remover e dar baixa — os meses seguintes são atualizados. Mês já enviado ao contador pede autorização.</div>
    <div style="margin:8px 0"><select id="ma-sel" onchange="renderMesArq(this.value)" style="padding:7px 10px;border:1px solid var(--line);border-radius:8px;font-size:13px"></select></div>
-   <div id="ma-body" style="max-height:60vh;overflow:auto"></div>
+   <div id="ma-body" style="max-height:68vh;overflow:auto"></div>
    <div class="modal-btns"><button class="mbtn" onclick="fecharMesArq()">fechar</button></div>
  </div>
 </div>
@@ -585,6 +586,7 @@ const A=RAW.annual, C=RAW.current, t=A.tot, ir=A.irpfm;
 const KEY='sistema_fin2026_v1';
 /* ===== VERSÃO DO PAINEL — atualizar a cada mudança (nº, data/hora e o que mudou) ===== */
 const VERSOES=[
+ {v:'2.14.0',em:'01/12/2026 14:10',mudou:['Meses fechados: botão “📂 mês” logo acima de Contas e notas abre o mês anterior para ver e alterar tudo','No mês fechado dá para incluir, alterar (descrição, valor, datas, forma de pagamento, produto, classificação), remover e dar baixa em contas','No mês fechado aparecem as notas de fornecedores daquele mês; dá para subir o PDF ou incluir à mão ali mesmo','Nota de fornecedor de mês já fechado não cria mais conta no mês aberto: o painel pergunta como foi paga (cartão com parcelas e fatura, à vista com data e forma, ou ainda não paga)']},
  {v:'2.13.2',em:'01/12/2026 13:35',mudou:['Nota de produto no layout novo (com quadro de IBS/CBS): o valor lido é o “Valor total da nota”, conferido pela conta produtos + frete − desconto (antes podia pegar o valor do IBS)']},
  {v:'2.13.1',em:'01/12/2026 13:15',mudou:['Nome do arquivo da fatura de cartão: usa o total da fatura (antes podia pegar a taxa de juros); fatura zerada sai sem valor no nome']},
  {v:'2.13.0',em:'01/12/2026 13:30',mudou:['Fechamento: nota fiscal de compra de produto (DANFE) deixou de ser confundida com DAS ou fatura de cartão — agora é identificada como nota de compra e cruzada com o que você lançou no painel (nota + compra no cartão)','Fechamento: “4.1 Serviços de terceiros” e “4.2 Aquisição de bens e equipamentos” separados, com produto, classificação e forma de pagamento; “4.3” lista as parcelas dentro das faturas do mês','Fechamento: nota paga no cartão e fatura zerada entram como documento identificado (seção 7.1), não mais como “sem lançamento”; saiu a linha de arquivos duplicados','Notas de fornecedores na tela separadas em serviços e compras de bens (⇄ troca de lista)','Organizar nomes da pasta: dá para corrigir o nome à mão, e a correção fica guardada','Forma de pagamento nas contas (PIX, boleto, débito…); compra lançada no cartão por engano pode voltar a ser conta à vista ou parcelada pelo editar','Cartões: dia de fechamento (sugere a fatura pela data da compra), cartão cancelado (só o resíduo), arquivar quando zerar, e fatura zerada não aparece como atrasada','🔑 Senhas de PDF: senhas extras para abrir boletos e faturas protegidos (o início do CNPJ já é tentado sozinho)']},
@@ -1115,22 +1117,123 @@ function arqEditarValor(k,i){const m=S.mesesArquivo&&S.mesesArquivo[k];const c=m
   const v=prompt('Valor de "'+c.desc+'":',fmt(c.valor||0));if(v===null)return;const nv=parseBR(v);if(isNaN(nv))return;c.valor=nv;
   const aid='atr_'+k+'_'+c.id;const at=(S.atrasadosExtra||[]).find(x=>x.id===aid);if(at)at.valor=nv;if(S.valores&&S.valores[aid]!=null)S.valores[aid]=nv;
   _arqRecalc(m);persist();renderMesArq(k);renderAll();}
-function arqAddConta(k){const m=S.mesesArquivo&&S.mesesArquivo[k];if(!m)return;if(!_arqAutorizar(k))return;
-  const desc=prompt('Descrição da conta (ex.: DARF INSS 09/2026):');if(!desc)return;const v=parseBR(prompt('Valor (R$):','')||'');if(isNaN(v)||v<=0){alert('Valor inválido.');return;}
-  const venc=(prompt('Vencimento (dd/mm/aaaa) — pode deixar vazio:','')||'').trim();const pago=confirm('Essa conta foi PAGA em '+(FULL[k]||k)+'?\n\nOK = paga · Cancelar = não paga (vira atrasada)');
-  const c={id:'arqc'+Date.now().toString(36),desc:desc.trim(),venc,valor:v,grupo:'Extra',pago};if(!m.contas)m.contas=[];m.contas.push(c);
-  const aid='atr_'+k+'_'+c.id;if(pago){c.pagoEm=venc;S.pagos[aid]=true;S.arquivados[aid]=true;if(venc){if(!S.pagoData)S.pagoData={};S.pagoData[aid]=venc;}}
-  else S.atrasadosExtra.push({id:aid,desc:c.desc+' — não pago em '+(m.label||FULL[k]),valor:v,venc,grupo:'Fixo',compMes:k});
-  _arqRecalc(m);persist();renderMesArq(k);renderAll();}
 function arqToggleReceb(k,i){const m=S.mesesArquivo&&S.mesesArquivo[k];const n=m&&m.notas&&m.notas[i];if(!n)return;if(!_arqAutorizar(k))return;
   if(!n.recebido){let d=prompt('Data do recebimento da NF '+n.n+' (dd/mm/aaaa):','');if(d===null)return;n.recebido=true;n.recebidoEm=d.trim();}
   else{n.recebido=false;delete n.recebidoEm;}
   _arqRecalc(m);persist();renderMesArq(k);renderAll();}
+/* ===== MESES FECHADOS: ver e alterar tudo (pedido do Eduardo em 01/12/2026) — contas, notas de fornecedores e forma de pagamento ===== */
+function _notaMesFechado(t){return !!(t&&t.mes&&t.mes!==mesKeyCorrente()&&S.mesesArquivo&&S.mesesArquivo[t.mes]);}
+function _ymDeMes(k){return 2026*12+MORDER.indexOf(k);}
+function _catOpts(sel){const L=_catsCompra();if(sel&&L.indexOf(sel)<0)L.push(sel);return '<option value="">— sem classificação —</option>'+L.map(c=>'<option'+(c===sel?' selected':'')+'>'+_esc(c)+'</option>').join('');}
+function _fpOpts(sel){return ['','PIX','Boleto','Débito automático','Transferência','Cartão de débito','Dinheiro'].map(f=>'<option value="'+f+'"'+(f===(sel||'')?' selected':'')+'>'+(f||'— não informar —')+'</option>').join('');}
+function _dlgLinha(rot,campo){return '<div style="display:flex;align-items:center;gap:8px;margin:6px 0;flex-wrap:wrap"><span style="min-width:118px;font-size:12px;color:var(--muted)">'+rot+'</span>'+campo+'</div>';}
+const _DLG_W='style="flex:1;min-width:260px;padding:6px 8px;border:1px solid var(--line);border-radius:7px;font-size:13px"';
+const _DLG_IN='style="padding:6px 8px;border:1px solid var(--line);border-radius:7px;font-size:13px"';
+function _arqAid(k,c){return 'atr_'+k+'_'+c.id;}
+/* marca/desmarca "paga" numa conta de mês fechado, mantendo os atrasados dos meses seguintes coerentes */
+function _arqSetPago(k,c,pago,data){const m=S.mesesArquivo[k],aid=_arqAid(k,c);
+  if(pago){c.pago=true;c.pagoEm=data||c.pagoEm||'';S.pagos[aid]=true;if(!S.pagoData)S.pagoData={};if(c.pagoEm)S.pagoData[aid]=c.pagoEm;S.arquivados[aid]=true;}
+  else{c.pago=false;delete c.pagoEm;delete S.pagos[aid];delete S.arquivados[aid];if(S.pagoData)delete S.pagoData[aid];if(S.removidosA)delete S.removidosA[aid];
+    if(!(S.atrasadosExtra||[]).some(x=>x.id===aid)&&c.id!=='prolab'&&!(''+c.id).startsWith('emp'))S.atrasadosExtra.push({id:aid,desc:c.desc+' — não pago em '+(m.label||FULL[k]),valor:c.valor,venc:c.venc||'',grupo:c.grupo||'Fixo',compMes:k});}}
+function _arqTiraConta(k,c){const m=S.mesesArquivo[k],aid=_arqAid(k,c);delete S.pagos[aid];delete S.arquivados[aid];if(S.pagoData)delete S.pagoData[aid];S.atrasadosExtra=(S.atrasadosExtra||[]).filter(x=>x.id!==aid);m.contas=(m.contas||[]).filter(x=>x!==c);}
+function _arqRefresca(k){try{persist();}catch(e){}try{renderAll();}catch(e){}try{renderTerceiros();}catch(e){}const md=document.getElementById('mesarq-modal');if(md&&md.style.display!=='none'&&k){const sel=document.getElementById('ma-sel');if(sel&&sel.value===k)renderMesArq(k);}}
+/* incluir / editar uma conta de mês fechado: descrição, valor, vencimento, paga ou não, data e forma de pagamento, produto e classificação */
+async function dlgArqConta(k,i){const m=S.mesesArquivo&&S.mesesArquivo[k];if(!m)return;if(!_arqAutorizar(k))return;const c=(i!=null&&m.contas)?m.contas[i]:null;const novo=!c;
+  const h=_dlgLinha('Descrição','<input id="da-desc" '+_DLG_W+' value="'+_esc(c?c.desc:'')+'">')
+   +_dlgLinha('Valor R$','<input id="da-val" inputmode="decimal" '+_DLG_IN+' value="'+(c?fmt(c.valor||0):'')+'">')
+   +_dlgLinha('Vencimento','<input type="date" id="da-venc" '+_DLG_IN+' value="'+_brParaISO(c?c.venc:'')+'">')
+   +_dlgLinha('Situação','<label style="font-size:13px"><input type="checkbox" id="da-pago"'+((novo||c.pago)?' checked':'')+'> paga em '+_esc(FULL[k]||k)+'</label> <span style="font-size:12px;color:var(--muted)">em</span> <input type="date" id="da-pgem" '+_DLG_IN+' value="'+_brParaISO(c?(c.pagoEm||''):'')+'">')
+   +_dlgLinha('Forma de pagamento','<select id="da-fp" '+_DLG_IN+'>'+_fpOpts(c&&c.fp)+'</select>')
+   +_dlgLinha('Produto / o que é','<input id="da-prod" '+_DLG_W+' value="'+_esc(c&&c.prod||'')+'">')
+   +_dlgLinha('Classificação','<select id="da-cat" '+_DLG_IN+'>'+_catOpts(c&&c.cat)+'</select>')
+   +'<div style="font-size:11.5px;color:var(--muted);margin-top:6px">Mês fechado: a alteração não mexe no saldo de hoje. Conta marcada como não paga volta a aparecer em Atrasados.</div>';
+  const g=id=>document.getElementById(id);
+  const r=await _janela((novo?'➕ Incluir conta em ':'✏️ Alterar conta de ')+(FULL[k]||k),h,[{txt:'Cancelar',valor:false},{txt:'✅ Salvar',cls:'btn-excel',acao:()=>({desc:g('da-desc').value.trim(),valor:_parseValor(g('da-val').value),venc:_isoParaBR(g('da-venc').value),pago:g('da-pago').checked,pgem:_isoParaBR(g('da-pgem').value),fp:g('da-fp').value,prod:g('da-prod').value.trim(),cat:g('da-cat').value})}]);
+  if(!r)return;if(!r.desc||!(r.valor>=0)||isNaN(r.valor)){alert('Preencha a descrição e o valor.');return;}
+  let x=c;if(novo){x={id:'arqc'+Date.now().toString(36),grupo:'Extra',pago:false};if(!m.contas)m.contas=[];m.contas.push(x);}
+  const eraPago=!!x.pago;x.desc=r.desc;x.valor=+r.valor.toFixed(2);x.venc=r.venc;
+  ['fp','prod','cat'].forEach(f=>{if(r[f])x[f]=r[f];else delete x[f];});
+  const at=(S.atrasadosExtra||[]).find(a=>a.id===_arqAid(k,x));if(at){at.valor=x.valor;at.venc=x.venc||'';}
+  if(r.pago){_arqSetPago(k,x,true,r.pgem||r.venc||x.pagoEm||'');if(r.pgem)x.pagoEm=r.pgem;}else if(eraPago||novo)_arqSetPago(k,x,false);
+  if(x.tk){const t=(S.terceiros||[]).find(t=>t.k===x.tk);if(t){if(x.pago)t.pg={data:x.pagoEm||'',cid:'arq:'+x.id,...(x.fp?{fp:x.fp}:{})};else if(t.pg&&t.pg.cid==='arq:'+x.id)delete t.pg;}}
+  _arqRecalc(m);_arqRefresca(k);}
+function arqAddConta(k){return dlgArqConta(k,null);}
+function arqRemoverConta(k,i){const m=S.mesesArquivo&&S.mesesArquivo[k];const c=m&&m.contas&&m.contas[i];if(!c)return;if(!_arqAutorizar(k))return;
+  if(!confirm('Remover "'+c.desc+'" de '+(FULL[k]||k)+'?\n\nEla sai do retrato desse mês'+(c.pago?'.':' e dos Atrasados.')))return;
+  if(c.tk){const t=(S.terceiros||[]).find(t=>t.k===c.tk);if(t){if(t.pg&&t.pg.cid==='arq:'+c.id)delete t.pg;delete t.lanc;}}
+  _arqTiraConta(k,c);_arqRecalc(m);_arqRefresca(k);}
+/* nota de fornecedor de MÊS FECHADO: pergunta como foi paga, em vez de criar conta no mês aberto */
+async function dlgPagtoNota(tk){const t=(S.terceiros||[]).find(x=>x.k===tk);if(!t)return;const k=t.mes,m=S.mesesArquivo&&S.mesesArquivo[k];
+  const cp=(S.comprasCartao||[]).find(x=>x.tk===tk)||null,ac=m?(m.contas||[]).find(c=>c.tk===tk)||null:null;
+  const cards=_cartoesLista(),ym=_ymDeMes(k);const modo=cp?'cartao':(ac?'avista':(cards.length?'cartao':'avista'));
+  const cardSel=cp?cp.cid:((cards.find(c=>!c.cancelado)||cards[0]||{}).id||'');
+  const sug=_faturaDaCompra(cards.find(c=>c.id===cardSel),t.data);const m0=cp?cp.m0:(sug!=null?sug:ym+1);
+  let om='';for(let y=Math.min(ym-1,m0);y<=Math.max(ym+5,m0);y++)om+='<option value="'+y+'"'+(y===m0?' selected':'')+'>'+_ymLabel(y)+'</option>';
+  const rd=(v,txt)=>'<label style="display:block;font-size:13px;font-weight:600;margin-top:10px"><input type="radio" name="dp-modo" value="'+v+'"'+(modo===v?' checked':'')+'> '+txt+'</label>';
+  const h='<div style="background:#f6f8fa;border-radius:8px;padding:8px 10px;font-size:12.5px"><b>NF '+_esc(t.n)+' — '+_esc(t.forn)+'</b><br>'+brl(t.valor)+(t.data?' · emitida em '+_esc(t.data):'')+' · '+_esc(FULL[k]||k)+' (mês fechado)</div>'
+   +_dlgLinha('Produto / o que é','<input id="dp-prod" '+_DLG_W+' value="'+_esc((cp&&cp.prod)||(ac&&ac.prod)||t.prod||'')+'">')
+   +_dlgLinha('Classificação','<select id="dp-cat" '+_DLG_IN+'>'+_catOpts((cp&&cp.cat)||(ac&&ac.cat)||t.cat||'')+'</select>')
+   +rd('cartao','💳 Paguei no cartão de crédito')
+   +'<div style="margin-left:22px">'+_dlgLinha('Cartão','<select id="dp-card" onchange="dpSugere(\''+tk+'\')" '+_DLG_IN+'>'+(cards.length?cards.map(c=>'<option value="'+c.id+'"'+(c.id===cardSel?' selected':'')+'>'+_esc(c.nome)+(c.cancelado?' (cancelado)':'')+'</option>').join(''):'<option value="">nenhum cartão cadastrado</option>')+'</select>')
+     +_dlgLinha('Parcelas','<input id="dp-n" inputmode="numeric" style="width:60px;padding:6px 8px;border:1px solid var(--line);border-radius:7px;font-size:13px" value="'+(cp?cp.n:1)+'"> <span style="font-size:12px;color:var(--muted)">1 = à vista no cartão</span>')
+     +_dlgLinha('1ª parcela na fatura de','<select id="dp-m0" '+_DLG_IN+'>'+om+'</select>')+'</div>'
+   +rd('avista','💸 Paguei à vista (PIX, boleto, débito…) em '+_esc(FULL[k]||k))
+   +'<div style="margin-left:22px">'+_dlgLinha('Data do pagamento','<input type="date" id="dp-data" '+_DLG_IN+' value="'+_brParaISO((ac&&ac.pagoEm)||(t.pg&&t.pg.data)||t.data||'')+'">')
+     +_dlgLinha('Forma de pagamento','<select id="dp-fp" '+_DLG_IN+'>'+_fpOpts((ac&&ac.fp)||(t.pg&&t.pg.fp)||'PIX')+'</select>')+'</div>'
+   +rd('aberto','⏳ Ainda não paguei (vira conta a pagar no mês aberto)');
+  const g=id=>document.getElementById(id);
+  const r=await _janela('📦 Como foi paga esta nota?',h,[{txt:'Cancelar',valor:false},{txt:'✅ Salvar',cls:'btn-excel',acao:()=>({modo:(document.querySelector('input[name=dp-modo]:checked')||{}).value,prod:g('dp-prod').value.replace(/\s+/g,' ').trim(),cat:g('dp-cat').value,cid:g('dp-card').value,n:parseInt(g('dp-n').value,10)||1,m0:parseInt(g('dp-m0').value,10),data:_isoParaBR(g('dp-data').value),fp:g('dp-fp').value})}]);
+  if(!r||!r.modo)return;
+  if(r.modo==='avista'&&(!m||!_arqAutorizar(k)))return;
+  if(r.modo==='cartao'&&!r.cid){alert('Cadastre o cartão primeiro (botão 💳 cartões de crédito).');return;}
+  if(r.prod)t.prod=r.prod;else delete t.prod;if(r.cat)t.cat=r.cat;else delete t.cat;
+  /* tira o que existia de outro jeito */
+  const ce=(S.contasExtra||[]).find(c=>c.tk===tk);if(ce){if(S.pagos[ce.id]){S.saldo+=(+ce.valor||0);delete S.pagos[ce.id];if(S.pagoData)delete S.pagoData[ce.id];}S.contasExtra=S.contasExtra.filter(c=>c!==ce);}
+  if(cp&&r.modo!=='cartao')S.comprasCartao=S.comprasCartao.filter(x=>x!==cp);
+  if(ac&&r.modo!=='avista'){_arqTiraConta(k,ac);_arqRecalc(m);}
+  if(t.pg&&r.modo!=='avista')delete t.pg;
+  const desc='NF '+t.n+' — '+(t.forn||'fornecedor'),valor=+(+t.valor||0).toFixed(2);
+  if(r.modo==='cartao'){const n=Math.min(Math.max(r.n,1),120);let vals;
+    if(cp&&cp.n===n)vals=cp.vals;else{const vp=Math.floor(valor/n*100)/100;vals=[];for(let j=1;j<=n;j++)vals.push(j<n?vp:+(valor-vp*(n-1)).toFixed(2));}
+    const x=cp||{id:'cp'+Date.now().toString(36)+Math.floor(Math.random()*1e4),tk};Object.assign(x,{desc,cid:r.cid,n,vals,total:+vals.reduce((a,b)=>a+b,0).toFixed(2),m0:r.m0||ym+1});
+    if(t.data)x.data=t.data;if(r.prod)x.prod=r.prod;else delete x.prod;if(r.cat)x.cat=r.cat;else delete x.cat;if(!cp)S.comprasCartao.push(x);t.lanc=true;}
+  else if(r.modo==='avista'){const x=ac||{id:'arqc'+Date.now().toString(36),grupo:'Extra',tk};Object.assign(x,{desc,valor,venc:r.data||t.data||''});
+    ['fp','prod','cat'].forEach(f=>{if(r[f])x[f]=r[f];else delete x[f];});if(!ac){if(!m.contas)m.contas=[];m.contas.push(x);}
+    _arqSetPago(k,x,true,r.data||t.data||'');if(r.data)x.pagoEm=r.data;t.pg={data:x.pagoEm||'',cid:'arq:'+x.id,...(r.fp?{fp:r.fp}:{})};t.lanc=true;_arqRecalc(m);}
+  else{delete t.lanc;const id='x'+Date.now().toString(36)+Math.floor(Math.random()*1e4);S.contasExtra.push({id,desc,venc:'',valor,grupo:'Extra',fonte:'nota',tk,...(r.prod?{prod:r.prod}:{}),...(r.cat?{cat:r.cat}:{})});t.lanc=true;}
+  _arqRefresca(k);}
+function dpSugere(tk){const t=(S.terceiros||[]).find(x=>x.k===tk);const sel=document.getElementById('dp-card'),sm=document.getElementById('dp-m0');if(!t||!sel||!sm)return;
+  const ym=_faturaDaCompra(_cartoesLista().find(c=>c.id===sel.value),t.data);if(ym==null)return;if(![...sm.options].some(o=>+o.value===ym)){const o=document.createElement('option');o.value=ym;o.textContent=_ymLabel(ym);sm.appendChild(o);}sm.value=String(ym);}
+/* incluir à mão uma nota de fornecedor num mês fechado */
+async function arqAddTerceiro(k){if(!_arqAutorizar(k))return;const ult=String(new Date(2026,MORDER.indexOf(k)+1,0).getDate()).padStart(2,'0')+'/'+String(MORDER.indexOf(k)+1).padStart(2,'0')+'/2026';
+  const h=_dlgLinha('Nº da nota','<input id="dt-n" '+_DLG_IN+'>')+_dlgLinha('Fornecedor','<input id="dt-forn" '+_DLG_W+'>')
+   +_dlgLinha('CNPJ (opcional)','<input id="dt-cnpj" '+_DLG_IN+'>')+_dlgLinha('Valor R$','<input id="dt-val" inputmode="decimal" '+_DLG_IN+'>')
+   +_dlgLinha('Data de emissão','<input type="date" id="dt-data" '+_DLG_IN+' value="'+_brParaISO(ult)+'">')
+   +_dlgLinha('Tipo','<label style="font-size:13px"><input type="radio" name="dt-tipo" value="produto" checked> compra de bens / equipamentos</label> <label style="font-size:13px"><input type="radio" name="dt-tipo" value="servico"> serviço de terceiros</label>');
+  const g=id=>document.getElementById(id);
+  const r=await _janela('➕ Nota de fornecedor em '+(FULL[k]||k),h,[{txt:'Cancelar',valor:false},{txt:'Continuar ▸',cls:'btn-excel',acao:()=>({n:g('dt-n').value.trim(),forn:g('dt-forn').value.trim().toUpperCase(),cnpj:g('dt-cnpj').value.trim(),valor:_parseValor(g('dt-val').value),data:_isoParaBR(g('dt-data').value),tipo:(document.querySelector('input[name=dt-tipo]:checked')||{}).value||'produto'})}]);
+  if(!r)return;if(!r.forn||!(r.valor>0)){alert('Preencha o fornecedor e o valor.');return;}
+  const t={k:'tc'+Date.now()+'_'+r.n,tipo:r.tipo,n:r.n||'s/n',forn:r.forn,cnpj:r.cnpj,valor:+r.valor.toFixed(2),data:r.data||ult,mes:k};S.terceiros.push(t);persist();await dlgPagtoNota(t.k);_arqRefresca(k);}
+function arqTrocarTipo(k,tk){trocarTipoTerceiro(tk);renderMesArq(k);}
+function arqRemoverTerceiro(k,tk){const t=(S.terceiros||[]).find(x=>x.k===tk);if(!t||!confirm('Remover a nota NF '+t.n+' — '+t.forn+'?\n\nO lançamento do pagamento ligado a ela (compra no cartão ou conta do mês) sai junto.'))return;
+  S.comprasCartao=(S.comprasCartao||[]).filter(x=>x.tk!==tk);const m=S.mesesArquivo&&S.mesesArquivo[k];if(m){const ac=(m.contas||[]).find(c=>c.tk===tk);if(ac){_arqTiraConta(k,ac);_arqRecalc(m);}}
+  S.terceiros=S.terceiros.filter(x=>x.k!==tk);_arqRefresca(k);}
+/* bloco "notas de fornecedores" dentro do retrato do mês fechado */
+function _arqTerceirosHTML(k){const TT=(S.terceiros||[]).filter(t=>t.mes===k).sort((a,b)=>(_tipoT(a)<_tipoT(b)?1:-1)||(+a.n||0)-(+b.n||0));
+  let h='<div style="font-weight:700;color:var(--navy);font-size:12.5px;margin:14px 0 4px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px"><span>📦 Notas de fornecedores de '+_esc(FULL[k]||k)+' ('+TT.length+')</span><span>'
+    +'<label class="arqbtn" style="cursor:pointer;display:inline-block">📎 subir nota do fornecedor (PDF)<input type="file" accept="application/pdf,.pdf" multiple style="display:none" onchange="dropNotasPDF(this.files).then(()=>renderMesArq(\''+k+'\'))"></label> <button class="arqbtn" onclick="arqAddTerceiro(\''+k+'\')">+ incluir à mão</button></span></div>';
+  if(!TT.length)return h+'<div class="desc">Nenhuma nota de fornecedor neste mês. Suba o PDF ou inclua à mão; depois o painel pergunta como foi paga (cartão, PIX…).</div>';
+  h+='<table style="width:100%;border-collapse:collapse;font-size:11.5px"><tr style="color:var(--muted);text-align:left"><th>NF</th><th>Fornecedor</th><th>Tipo</th><th style="text-align:right">Valor</th><th>Pagamento</th><th></th></tr>';
+  TT.forEach(t=>{const p=_pagtoTerceiroQualquer(t);const cp=(S.comprasCartao||[]).find(c=>c.tk===t.k);const prod=(cp&&cp.prod)||t.prod||'',cat=(cp&&cp.cat)||t.cat||'';
+    h+='<tr style="border-top:1px solid var(--line)"><td style="white-space:nowrap">'+_esc(t.n)+'</td><td>'+_esc(t.forn)+((prod||cat)?'<div style="font-size:10.5px;color:var(--muted)">'+_esc(prod)+(cat?(prod?' · ':'')+'🏷 '+_esc(cat):'')+'</div>':'')+'</td><td>'+(_tipoT(t)==='produto'?'bens':'serviço')+'</td><td style="text-align:right;white-space:nowrap">'+brl(t.valor)+'</td>'
+      +'<td>'+(p?'<span style="color:var(--green)">'+(p.cartao?'':'✓ ')+p.txt+'</span>':'<span style="color:#b58a00">sem pagamento informado</span>')+'</td>'
+      +'<td style="white-space:nowrap"><button class="arqbtn" onclick="dlgPagtoNota(\''+t.k+'\')" title="Como foi paga, produto e classificação">✏ pagamento</button> <a href="#" onclick="arqTrocarTipo(\''+k+'\',\''+t.k+'\');return false" title="Trocar entre serviço e compra de bens" style="color:var(--muted);text-decoration:none">⇄</a> <a href="#" onclick="arqRemoverTerceiro(\''+k+'\',\''+t.k+'\');return false" style="color:var(--muted)">✕</a></td></tr>';});
+  return h+'</table>';}
 function marcarEnviadoArq(k){if(!S.fechados)S.fechados={};if(!S.fechados[k])S.fechados[k]={em:new Date().toLocaleString('pt-BR')};S.fechados[k].enviado=true;S.fechados[k].enviadoEm=new Date().toLocaleString('pt-BR');persist();renderMesArq(k);try{renderNavMeses();renderFmHist();}catch(e){}}
 function renderMesArq(k){const m=S.mesesArquivo&&S.mesesArquivo[k];if(!m){document.getElementById('ma-body').innerHTML='';return;}
  const r=m.resumo||{};const env=_arqEnviado(k);const esc=x=>(''+(x==null?'':x)).replace(/&/g,'&amp;').replace(/</g,'&lt;');
  let h=env?'<div style="background:#eef2f7;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:12px;margin-bottom:10px">🔒 <b>'+esc(m.label||FULL[k])+' foi enviado ao contador</b>'+(S.fechados[k].enviadoEm?' em '+esc(S.fechados[k].enviadoEm):'')+' — fechado definitivamente. Para alterar algo é preciso autorizar (vai pedir para digitar SIM).</div>'
-  :'<div style="background:#fff8e1;border:1px solid #f0d58c;border-radius:8px;padding:8px 10px;font-size:12px;margin-bottom:10px">✏️ <b>'+esc(m.label||FULL[k])+' ainda pode ser ajustado</b> (ainda não foi enviado ao contador). Dê baixa, corrija valores ou inclua contas aqui: os meses seguintes são atualizados na hora (o atrasado some ou volta). Quando mandar o kit ao contador, clique em <button class="arqbtn" onclick="marcarEnviadoArq(\''+k+'\')">✅ marcar como enviado</button></div>';
+  :'<div style="background:#fff8e1;border:1px solid #f0d58c;border-radius:8px;padding:8px 10px;font-size:12px;margin-bottom:10px">✏️ <b>'+esc(m.label||FULL[k])+' ainda pode ser ajustado</b> (ainda não foi enviado ao contador). Dê baixa, altere (✎), remova (🗑) ou inclua contas e notas de fornecedores aqui: os meses seguintes são atualizados na hora (o atrasado some ou volta). Quando mandar o kit ao contador, clique em <button class="arqbtn" onclick="marcarEnviadoArq(\''+k+'\')">✅ marcar como enviado</button></div>';
  {const f=S.fechados&&S.fechados[k];h+='<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px"><button class="btn-excel" style="margin:0" onclick="fecharEsteMes(\''+k+'\')">📥 Fechar '+esc(FULL[k]||k)+' — gerar o kit (PDF, documentos, planilha, ZIP)</button>'
    +(f?'<span style="font-size:11.5px;color:var(--muted)">último kit gerado em '+esc(f.em)+(env?' · <span style="color:var(--green)">enviado ao contador</span>':' · ainda não enviado')+'</span>':'<span style="font-size:11.5px;color:var(--muted)">kit ainda não gerado</span>')+'</div>';}
  h+='<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px">';
@@ -1142,9 +1245,10 @@ function renderMesArq(k){const m=S.mesesArquivo&&S.mesesArquivo[k];if(!m){docume
  (m.notas||[]).forEach((n,i)=>{h+=`<tr style="border-top:1px solid var(--line)"><td>${esc(n.n)}</td><td>${esc(n.cli||'')}</td><td style="text-align:right">${brl(n.bruto||0)}</td><td style="text-align:right">${brl(n.liq||0)}</td><td><button class="arqbtn" onclick="arqToggleReceb('${k}',${i})" title="clique para mudar">${n.recebido?'<span style="color:var(--green)">✓ recebida'+(n.recebidoEm?' '+esc(n.recebidoEm):'')+'</span>':'<span style="color:#b58a00">— a receber</span>'}</button></td></tr>`;});
  h+='</table>';
  h+='<div style="font-weight:700;color:var(--navy);font-size:12.5px;margin:12px 0 4px;display:flex;justify-content:space-between;align-items:center"><span>💳 Contas do mês</span><button class="arqbtn" onclick="arqAddConta(\''+k+'\')">+ incluir conta neste mês</button></div>';
- h+='<table style="width:100%;border-collapse:collapse;font-size:11.5px"><tr style="color:var(--muted);text-align:left"><th>Conta</th><th>Venc.</th><th style="text-align:right">Valor</th><th>Situação</th></tr>';
- (m.contas||[]).forEach((c,i)=>{h+=`<tr style="border-top:1px solid var(--line)"><td>${esc(c.desc)}</td><td>${esc(c.venc||'')}</td><td style="text-align:right">${brl(c.valor||0)} <a href="#" onclick="arqEditarValor('${k}',${i});return false" title="corrigir valor" style="color:var(--muted);text-decoration:none">✎</a></td><td><button class="arqbtn" onclick="arqTogglePago('${k}',${i})" title="clique para dar baixa / desfazer">${c.pago?'<span style="color:var(--green)">✓ paga'+(c.pagoEm?' '+esc(c.pagoEm):'')+'</span>':'<span style="color:var(--red)">✗ não paga — dar baixa</span>'}</button></td></tr>`;});
+ h+='<table style="width:100%;border-collapse:collapse;font-size:11.5px"><tr style="color:var(--muted);text-align:left"><th>Conta</th><th>Venc.</th><th style="text-align:right">Valor · alterar</th><th>Situação</th></tr>';
+ (m.contas||[]).forEach((c,i)=>{h+=`<tr style="border-top:1px solid var(--line)"><td>${esc(c.desc)}${(c.prod||c.cat||c.fp)?'<div style="font-size:10.5px;color:var(--muted)">'+(c.fp?'💸 '+esc(c.fp)+' ':'')+esc(c.prod||'')+(c.cat?' · 🏷 '+esc(c.cat):'')+'</div>':''}</td><td>${esc(c.venc||'')}</td><td style="text-align:right;white-space:nowrap">${brl(c.valor||0)} <a href="#" onclick="dlgArqConta('${k}',${i});return false" title="alterar descrição, valor, datas e forma de pagamento" style="color:var(--muted);text-decoration:none">✎</a> <a href="#" onclick="arqRemoverConta('${k}',${i});return false" title="remover esta conta deste mês" style="color:var(--muted);text-decoration:none">🗑</a></td><td><button class="arqbtn" onclick="arqTogglePago('${k}',${i})" title="clique para dar baixa / desfazer">${c.pago?'<span style="color:var(--green)">✓ paga'+(c.pagoEm?' '+esc(c.pagoEm):'')+'</span>':'<span style="color:var(--red)">✗ não paga — dar baixa</span>'}</button></td></tr>`;});
  h+='</table>';
+ h+=_arqTerceirosHTML(k);
  if(m.editadoEm)h+='<div style="font-size:10.5px;color:var(--muted);margin-top:6px">última alteração neste mês: '+esc(m.editadoEm)+'</div>';
  document.getElementById('ma-body').innerHTML=h;}
 /* ---------- Empréstimos ---------- */
@@ -1588,6 +1692,7 @@ async function dropNotasPDF(files){const s=document.getElementById('dz-nf-s');co
   const lancT=[];novasT.forEach(t=>{const id=lancarTerceiroEmContas(t.k,false);if(id)lancT.push(id);});
   persist();renderSaldo();renderMes();renderKpisMes();renderTerceiros();if(ok)agendarBusca(ok+' nota(s) fiscal(is) subida(s)');
   if(lancT.length)abrirEdicaoConta(lancT[0]);
+  for(const t of novasT){if(_notaMesFechado(t)){try{await dlgPagtoNota(t.k);}catch(e){}}}
   if(s)s.innerHTML='✓ '+ok+' nota(s) adicionada(s)'+(okArq.length?' · no mês fechado: NF '+okArq.join(', '):'')+(okT.length?' · de TERCEIROS (você é o tomador): NF '+okT.join(', ')+(lancT.length?' — lançada'+(lancT.length>1?'s':'')+' em Contas a pagar'+(lancT.length>1?' (confira cada uma pelo editar)':''):''):'')+(dup?' · '+dup+' já existia(m)':'')+(fail.length?' · <span style="color:var(--red)">não li: '+fail.map(x=>x.length>22?x.slice(0,20)+'…':x).join(', ')+' — adicione manual</span>':'');}
 /* ---- previsão de notas a emitir (não contabiliza) ---- */
 function _mesOptions(){const ci=MORDER.indexOf(mesKeyCorrente());const opts=[];
@@ -2188,6 +2293,8 @@ var _tentouPasta={},_releuSaldo={};
 function _semSaldos(m){const r=RAWL[m]&&RAWL[m].rows;return !!(r&&r.length&&!r.some(x=>x[6]!==''&&x[6]!=null));}
 /* chips dos meses no menu lateral (opção 2 — 03/11/2026): verde = fechado · amarelo = em curso · cinza = futuro */
 function renderNavMeses(){const el=document.getElementById('nav-meses');if(!el)return;const cur=mesKeyCorrente(),ci=MORDER.indexOf(cur);
+  {const sw=document.getElementById('mes-switch');if(sw){const ks=MORDER.filter(k=>S.mesesArquivo&&S.mesesArquivo[k]);
+    sw.innerHTML=ks.length?('<span>Este é o mês aberto (<b>'+(FULL[cur]||cur)+'</b>). Para ver ou alterar um mês já fechado:</span>'+ks.slice(-4).map(k=>'<button class="arqbtn" onclick="irParaMes(\''+k+'\')" title="Abrir '+(FULL[k]||k)+': contas, notas e notas de fornecedores">📂 '+(FULL[k]||k)+(S.fechados&&S.fechados[k]&&S.fechados[k].enviado?' 🔒':'')+'</button>').join('')):'';}}
   el.innerHTML=MORDER.map((k,i)=>{const st=i<ci?'f':i===ci?'c':'p';const on=(st!=='p'&&mesAtivo===k&&st!=='c')?' on':'';
     const tit=st==='f'?(FULL[k]+' — fechado'+(S.fechados&&S.fechados[k]?' · fechamento gerado em '+S.fechados[k].em:'')):st==='c'?(FULL[k]+' — mês em curso'):(FULL[k]+' — ainda não chegou');
     const env=S.fechados&&S.fechados[k]&&S.fechados[k].enviado;return '<div class="chip '+st+on+'" title="'+tit+(env?' · enviado ao contador':'')+'" onclick="irParaMes(\''+k+'\')">'+k.toUpperCase()+(env?' 🔒':(st==='f'&&S.fechados&&S.fechados[k]?' ✓':''))+'</div>';}).join('');}
@@ -2540,9 +2647,9 @@ function _pagtoTerceiro(t){for(const k of MORDER){const R=RAWL[k]&&RAWL[k].rows;
   for(const r of R){const v=+r[5];if(!(v<0))continue;const tt=terceiroDaLinha(r[1],r[3],v);if(tt&&tt.k===t.k)return {data:r[0],valor:-v,mes:k};}}return null;}
 function renderTerceiros(){const el=document.getElementById('lista-terceiros');if(!el)return;const L=(S.terceiros||[]).slice().sort((a,b)=>MORDER.indexOf(a.mes)-MORDER.indexOf(b.mes)||(+a.n||0)-(+b.n||0));
  if(!L.length){el.innerHTML='<div class="desc">Nenhuma nota de fornecedor ainda.</div>';return;}
- const linha=t=>{const p=_pagtoTerceiroQualquer(t);const cp=(S.comprasCartao||[]).find(c=>c.tk===t.k),ce=(S.contasExtra||[]).find(c=>c.tk===t.k);const prod=(cp&&cp.prod)||(ce&&ce.prod)||t.prod||'',cat=(cp&&cp.cat)||(ce&&ce.cat)||'';
+ const linha=t=>{const p=_pagtoTerceiroQualquer(t);const cp=(S.comprasCartao||[]).find(c=>c.tk===t.k),ce=(S.contasExtra||[]).find(c=>c.tk===t.k);const prod=(cp&&cp.prod)||(ce&&ce.prod)||t.prod||'',cat=(cp&&cp.cat)||(ce&&ce.cat)||t.cat||'';
   const outro=_tipoT(t)==='produto'?'serviço':'compra de bens';
-  return `<tr style="border-top:1px solid var(--line)"><td>${FULL[t.mes]||t.mes||''}</td><td style="white-space:nowrap">${t.n}</td><td>${t.forn}${(prod||cat)?'<div style="font-size:10.5px;color:var(--muted)">'+_esc(prod)+(cat?(prod?' · ':'')+'🏷 '+_esc(cat):'')+'</div>':''}</td><td style="text-align:right;white-space:nowrap">${brl(t.valor)}</td><td>${p&&p.total?'<span style="color:var(--green)"'+(p.painel?' title="Marcado como pago em Contas a pagar"':'')+'>'+(p.cartao?'':'✓ ')+p.txt+'</span>'+(p.cartao?' <a href="#" onclick="abrirEdicaoCompra(\''+p.cartao+'\');return false">✏</a>':''):(p?'<span style="color:var(--green)">✓ '+p.txt+'</span>':'<span style="color:#b58a00">não achei no extrato</span>')+(((S.contasExtra||[]).some(c=>c.tk===t.k))?' <a href="#" onclick="lancarTerceiroEmContas(\''+t.k+'\',true);return false" style="white-space:nowrap">✏ em contas a pagar</a>':(t.lanc?'':' <a href="#" onclick="lancarTerceiroEmContas(\''+t.k+'\',true);return false" style="white-space:nowrap">+ lançar em contas a pagar</a>'))}</td><td style="white-space:nowrap"><a href="#" onclick="trocarTipoTerceiro('${t.k}');return false" title="Mover para ${outro}" style="color:var(--muted);text-decoration:none">⇄</a> <a href="#" onclick="removerTerceiro('${t.k}');return false" style="color:var(--muted)">✕</a></td></tr>`;};
+  return `<tr style="border-top:1px solid var(--line)"><td>${FULL[t.mes]||t.mes||''}</td><td style="white-space:nowrap">${t.n}</td><td>${t.forn}${(prod||cat)?'<div style="font-size:10.5px;color:var(--muted)">'+_esc(prod)+(cat?(prod?' · ':'')+'🏷 '+_esc(cat):'')+'</div>':''}</td><td style="text-align:right;white-space:nowrap">${brl(t.valor)}</td><td>${p&&p.total?'<span style="color:var(--green)"'+(p.painel?' title="Marcado como pago em Contas a pagar"':'')+'>'+(p.cartao?'':'✓ ')+p.txt+'</span>'+(_notaMesFechado(t)?' <a href="#" onclick="dlgPagtoNota(\''+t.k+'\');return false" title="Como foi paga, produto e classificação">✏</a>':(p.cartao?' <a href="#" onclick="abrirEdicaoCompra(\''+p.cartao+'\');return false">✏</a>':'')):(p?'<span style="color:var(--green)">✓ '+p.txt+'</span>':'<span style="color:#b58a00">não achei no extrato</span>')+(_notaMesFechado(t)?' <a href="#" onclick="dlgPagtoNota(\''+t.k+'\');return false" style="white-space:nowrap">✏ informar pagamento</a>':((S.contasExtra||[]).some(c=>c.tk===t.k))?' <a href="#" onclick="lancarTerceiroEmContas(\''+t.k+'\',true);return false" style="white-space:nowrap">✏ em contas a pagar</a>':(t.lanc?'':' <a href="#" onclick="lancarTerceiroEmContas(\''+t.k+'\',true);return false" style="white-space:nowrap">+ lançar em contas a pagar</a>'))}</td><td style="white-space:nowrap"><a href="#" onclick="trocarTipoTerceiro('${t.k}');return false" title="Mover para ${outro}" style="color:var(--muted);text-decoration:none">⇄</a> <a href="#" onclick="removerTerceiro('${t.k}');return false" style="color:var(--muted)">✕</a></td></tr>`;};
  const bloco=(tit,lista)=>lista.length?('<div style="font-weight:700;font-size:12px;color:var(--navy);margin:10px 0 3px">'+tit+' <span style="font-weight:400;color:var(--muted)">· '+brl(lista.reduce((a,t)=>a+(+t.valor||0),0))+'</span></div><table style="width:100%;border-collapse:collapse;font-size:11.5px"><tr style="color:var(--muted);text-align:left"><th>Mês</th><th>NF</th><th>Fornecedor</th><th style="text-align:right">Valor</th><th>Pagamento</th><th></th></tr>'+lista.map(linha).join('')+'</table>'):'';
  el.innerHTML=bloco('🧾 Serviços de terceiros (notas de serviço)',L.filter(t=>_tipoT(t)==='servico'))+bloco('📦 Compras de bens e equipamentos (notas de produto)',L.filter(t=>_tipoT(t)==='produto'));}
 function trocarTipoTerceiro(k){const t=(S.terceiros||[]).find(x=>x.k===k);if(!t)return;t.tipo=_tipoT(t)==='produto'?'servico':'produto';persist();renderTerceiros();}
@@ -2560,6 +2667,7 @@ function _pagtoTerceiroQualquer(t){const cp=(S.comprasCartao||[]).find(x=>x.tk==
  const p=_pagtoTerceiro(t);if(p)return {data:p.data,txt:'pago '+p.data,total:true};
  if(t.pg){const parcial=t.pg.n&&t.pg.a<t.pg.n;return {data:t.pg.data,txt:(parcial?'parcela '+t.pg.a+'/'+t.pg.n+' paga ':'pago ')+t.pg.data+(t.pg.fp?' · '+t.pg.fp:''),total:!parcial,painel:true};}return null;}
 function lancarTerceiroEmContas(k,abrir){const t=(S.terceiros||[]).find(x=>x.k===k);if(!t)return null;
+ if(_notaMesFechado(t)){if(abrir)dlgPagtoNota(k);return null;} /* nota de mês já fechado: pergunta como foi paga, não cria conta no mês aberto */
  const cp0=(S.comprasCartao||[]).find(x=>x.tk===k);if(cp0){if(abrir)abrirEdicaoCompra(cp0.id);return null;}
  const ja=(S.contasExtra||[]).find(c=>c.tk===k);if(ja){if(abrir)abrirEdicaoConta(ja.id);return null;}
  if(t.lanc)return null;let pago=null;try{pago=_pagtoTerceiro(t);}catch(e){}if(pago&&!abrir)return null;
@@ -3386,7 +3494,7 @@ function _relatorioPDF(D,C3,paginas){const {jsPDF}=window.jspdf;const doc=new js
      serv.map(t=>[String(t.n),t.forn,t.cnpj||'-',t.data||'',_brlP(t.valor),pgTxt(t,null)]),serv.reduce((a,t)=>a+(+t.valor||0),0),5,{0:{halign:'center',cellWidth:18},4:{halign:'right',cellWidth:24},5:{halign:'center',cellWidth:40}});
    /* bens: notas de produto lançadas no painel + DANFEs da pasta que não foram lançadas */
    const bens=TT.filter(t=>_tipoT(t)==='produto').map(t=>{const x=NFC.find(x=>x.t===t)||null;const cp=(S.comprasCartao||[]).find(c=>c.tk===t.k);const ce=(S.contasExtra||[]).find(c=>c.tk===t.k);
-     const prod=(cp&&cp.prod)||(ce&&ce.prod)||t.prod||(x&&x.nf.prod)||'';const cat=(cp&&cp.cat)||(ce&&ce.cat)||'';return [String(t.n),t.forn,prod+(cat?(prod?' - ':'')+cat:''),t.data||'',_brlP(t.valor),pgTxt(t,x),+t.valor||0];});
+     const prod=(cp&&cp.prod)||(ce&&ce.prod)||t.prod||(x&&x.nf.prod)||'';const cat=(cp&&cp.cat)||(ce&&ce.cat)||t.cat||'';return [String(t.n),t.forn,prod+(cat?(prod?' - ':'')+cat:''),t.data||'',_brlP(t.valor),pgTxt(t,x),+t.valor||0];});
    NFC.filter(x=>!x.t).forEach(x=>bens.push([String(x.nf.n||'-'),x.nf.forn||('CNPJ '+x.nf.cnpj),x.nf.prod||'',x.nf.data||'',_brlP(x.nf.valor),x.linha?('PAGO '+x.linha.data.slice(0,5)+' - '+(/PIX/.test(_norm(x.linha.lanc))?'PIX':/BOLETO/.test(_norm(x.linha.lanc))?'boleto':'à vista')):'sem pagamento no extrato',x.nf.valor]));
    if(bens.length)tabela('4.2 Aquisição de bens e equipamentos (notas de compra de produto)',['NF','Fornecedor','Produto / classificação','Emissão','Valor','Pagamento'],
      bens.map(r=>r.slice(0,6)),bens.reduce((a,r)=>a+r[6],0),5,{0:{halign:'center',cellWidth:18},3:{cellWidth:19},4:{halign:'right',cellWidth:24},5:{halign:'center',cellWidth:44}});
