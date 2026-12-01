@@ -585,6 +585,7 @@ const A=RAW.annual, C=RAW.current, t=A.tot, ir=A.irpfm;
 const KEY='sistema_fin2026_v1';
 /* ===== VERSÃO DO PAINEL — atualizar a cada mudança (nº, data/hora e o que mudou) ===== */
 const VERSOES=[
+ {v:'2.13.2',em:'01/12/2026 13:35',mudou:['Nota de produto no layout novo (com quadro de IBS/CBS): o valor lido é o “Valor total da nota”, conferido pela conta produtos + frete − desconto (antes podia pegar o valor do IBS)']},
  {v:'2.13.1',em:'01/12/2026 13:15',mudou:['Nome do arquivo da fatura de cartão: usa o total da fatura (antes podia pegar a taxa de juros); fatura zerada sai sem valor no nome']},
  {v:'2.13.0',em:'01/12/2026 13:30',mudou:['Fechamento: nota fiscal de compra de produto (DANFE) deixou de ser confundida com DAS ou fatura de cartão — agora é identificada como nota de compra e cruzada com o que você lançou no painel (nota + compra no cartão)','Fechamento: “4.1 Serviços de terceiros” e “4.2 Aquisição de bens e equipamentos” separados, com produto, classificação e forma de pagamento; “4.3” lista as parcelas dentro das faturas do mês','Fechamento: nota paga no cartão e fatura zerada entram como documento identificado (seção 7.1), não mais como “sem lançamento”; saiu a linha de arquivos duplicados','Notas de fornecedores na tela separadas em serviços e compras de bens (⇄ troca de lista)','Organizar nomes da pasta: dá para corrigir o nome à mão, e a correção fica guardada','Forma de pagamento nas contas (PIX, boleto, débito…); compra lançada no cartão por engano pode voltar a ser conta à vista ou parcelada pelo editar','Cartões: dia de fechamento (sugere a fatura pela data da compra), cartão cancelado (só o resíduo), arquivar quando zerar, e fatura zerada não aparece como atrasada','🔑 Senhas de PDF: senhas extras para abrir boletos e faturas protegidos (o início do CNPJ já é tentado sozinho)']},
  {v:'2.12.0',em:'23/11/2026 13:50',mudou:['Compras (única, parcelada ou no cartão): campo “descrição do produto” e “classificação” do gasto, com lista pronta e opção de criar a sua','Novo botão “💳 cartões de crédito” em Contas a pagar: lista os cartões, vencimento, fatura do mês e compras de cada um; dali dá para cadastrar outro cartão, editar e lançar compra no cartão certo','Nota de produto (DANFE): a descrição do produto já vem preenchida ao arrastar a nota']},
@@ -1513,7 +1514,19 @@ function _parseDANFE(T){if(!/DANFE|Nota Fiscal Eletr[ôo]nica/i.test(T)||/NFS-?e
  if(!mL&&!mC)return null;const i=mL?mL.index:0;const rest=mL?T.slice(i+mL[0].length):'';const j=rest.search(/C[ÁA]LCULO DO IMPOSTO|TRANSPORTADOR|DADOS DO PRODUTO/i);
  const nums=((j>=0?rest.slice(0,j):rest.slice(0,300)).match(/\d[\d.]*,\d{2}/g)||[]).map(parseBR).filter(x=>!isNaN(x));if(!nums.length&&!mC)return null;
  /* quando o PDF traz os 11 números do quadro de impostos em sequência, o total da nota é o 10º; quando o número vem logo depois do rótulo, é o 1º */
- let valor=mC?parseBR(mC[1]):(nums.length>=10?nums[9]:nums[0]);if(!(valor>0)&&nums.length)valor=Math.max(...nums);if(!(valor>0))return null;
+ /* Dois jeitos de o PDF entregar o quadro de totais:
+    (A) cada rótulo seguido do seu número ("VALOR TOTAL DOS PRODUTOS 182,67 … VALOR TOTAL DA NOTA 182,67") — vale o número colado no rótulo;
+    (B) todos os rótulos primeiro e os 11 números depois — o total da nota é o 10º (produtos é o 5º).
+    Em qualquer caso o total é conferido pela conta: produtos + frete + seguro + outras + IPI - desconto. */
+ const colado=l=>{const m=new RegExp(l+'\\s*(?:R\\$)?\\s*(\\d[\\d.]*,\\d{2})','i').exec(T);return m?parseBR(m[1]):NaN;};
+ const pA=colado('V(?:ALOR|\\.)\\s*TOTAL\\s+DOS?\\s+PRODUTOS');let valor=NaN;
+ if(mC)valor=parseBR(mC[1]);
+ else if(!isNaN(pA)){const tA=colado('V(?:ALOR|\\.)\\s*TOTAL\\s+DA\\s+NOTA');const z=x=>isNaN(x)?0:x;
+   const conta=+(pA+z(colado('VALOR DO FRETE'))+z(colado('VALOR DO SEGURO'))+z(colado('OUTRAS DESPESAS(?: ACESS[ÓO]RIAS)?'))+z(colado('VALOR (?:TOTAL )?DO IPI'))-z(colado('DESCONTO'))).toFixed(2);
+   valor=(tA>0)?tA:conta;}
+ else if(nums.length>=10){const conta=+(nums[4]+nums[5]+nums[6]+nums[8]+(nums[10]||0)-nums[7]).toFixed(2);valor=(Math.abs(conta-nums[9])<0.02||!(conta>0))?nums[9]:conta;}
+ else valor=nums[0];
+ if(!(valor>0)&&nums.length)valor=Math.max(...nums);if(!(valor>0))return null;
  const nm=T.match(/\b(\d{3}\.\d{3}\.\d{3})\b(?![\/\-]\d)/);const n=nm?String(parseInt(nm[1].replace(/\D/g,''),10)):'';
  const fm=T.match(/RECEBEMOS DE (.+?) OS PRODUTOS/i);const forn=fm?fm[1].replace(/\s+\d{11,14}$/,'').replace(/\s+/g,' ').trim().toUpperCase():'';
  const dt=(T.match(/(\d{2}\/\d{2}\/\d{4})/)||[])[1]||'';
