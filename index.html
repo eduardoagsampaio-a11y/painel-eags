@@ -586,6 +586,7 @@ const A=RAW.annual, C=RAW.current, t=A.tot, ir=A.irpfm;
 const KEY='sistema_fin2026_v1';
 /* ===== VERSÃO DO PAINEL — atualizar a cada mudança (nº, data/hora e o que mudou) ===== */
 const VERSOES=[
+ {v:'2.15.1',em:'01/12/2026 14:55',mudou:['Kit do fechamento: o PDF original do extrato do banco agora entra como arquivo separado, sem nenhuma alteração, com o nome organizado (“ITAÚ - EXTRATO ORIGINAL DO BANCO”), na pasta do fechamento e no ZIP']},
  {v:'2.15.0',em:'01/12/2026 14:35',mudou:['Mês fechado: área para arrastar um PDF ou arquivo (nota de fornecedor, boleto, guia, fatura, comprovante). O painel lê, preenche o que identificar e abre o formulário para conferir; o que não identificar você preenche','Avisa quando já existe conta do mesmo valor naquele mês, para não lançar em dobro']},
  {v:'2.14.0',em:'01/12/2026 14:10',mudou:['Meses fechados: botão “📂 mês” logo acima de Contas e notas abre o mês anterior para ver e alterar tudo','No mês fechado dá para incluir, alterar (descrição, valor, datas, forma de pagamento, produto, classificação), remover e dar baixa em contas','No mês fechado aparecem as notas de fornecedores daquele mês; dá para subir o PDF ou incluir à mão ali mesmo','Nota de fornecedor de mês já fechado não cria mais conta no mês aberto: o painel pergunta como foi paga (cartão com parcelas e fatura, à vista com data e forma, ou ainda não paga)']},
  {v:'2.13.2',em:'01/12/2026 13:35',mudou:['Nota de produto no layout novo (com quadro de IBS/CBS): o valor lido é o “Valor total da nota”, conferido pela conta produtos + frete − desconto (antes podia pegar o valor do IBS)']},
@@ -2665,6 +2666,7 @@ async function gerarFechamento(){const st0=document.getElementById('fm-status');
   for(const [n,h] of nomes){try{zf.push({name:n,data:new Uint8Array(await (await h.getFile()).arrayBuffer())});}catch(e){avisos.push('fora do ZIP: '+n);}}
   const zipBlob=new Blob([_zip(zf)],{type:'application/zip'});FECHA.zipBlob=zipBlob;FECHA.zipName=zipName;
   await _saveInto(dest,zipName,zipBlob);
+  {let temExt=false;for await(const [n0,h0] of dest.entries()){if(h0.kind==='file'&&/\.pdf$/i.test(n0)&&/EXTRATO ORIGINAL DO BANCO/i.test(n0))temExt=true;}if(!temExt)avisos.push('Não achei o PDF do EXTRATO ORIGINAL do banco na pasta do mês — salve o PDF do Itaú com "EXTRATO" no nome e gere de novo.');}
   st0.innerHTML='✅ Pronto! Tudo salvo em <b>'+_pastaLbl(key)+' / '+nomeDest+'</b>:<br>'
    +(pdfInfo?'• <b>'+pdfInfo.nome+'</b> ('+pdfInfo.paginas+' páginas'+(pdfInfo.falta?' · ⚠ '+pdfInfo.falta+' pagamento(s) sem comprovante':'')+')<br>':'')
    +'• '+((org&&org.n)||0)+' documento(s) com o nome organizado'+(org&&org.splits&&org.splits.length?' (comprovantes separados um por arquivo)':'')+'<br>'
@@ -2802,6 +2804,9 @@ async function _planoNomes(md,key,st){
     if(!pdf){naoId.push(n);continue;}
     const pags=[];for(let p=1;p<=pdf.numPages;p++){const pg=await pdf.getPage(p);const c=await pg.getTextContent();const t=_norm(c.items.map(x=>x.str).join(' ')).replace(/\s+/g,' ');
       const vals=new Set();(t.match(/\d{1,3}(?:\.\d{3})*,\d{2}/g)||[]).forEach(s=>vals.add(Math.round(parseBR(s)*100)));pags.push({t,vals});}
+    /* EXTRATO ORIGINAL do banco em PDF (o contador pede): entra no kit como arquivo separado, cópia fiel, só com o nome organizado */
+    {const TA=pags.map(p=>p.t).join(' ');const porNome=/EXTRATO/.test(nomeN)&&!/CONTADOR|FECHAMENTO|FATURA|CARTAO/.test(nomeN);const porTexto=/EXTRATO/.test(TA)&&/4275/.test(TA)&&/SALDO/.test(TA)&&!/RESUMO DA FATURA|FATURA DO CARTAO|COMPROVANTE DE/.test(TA)&&!/CONTADOR|FECHAMENTO|FATURA|CARTAO|COMPROV/.test(nomeN);
+      if(porNome||porTexto){U.push({orig:n,ext,kind:'EXTRATO',ident:'ITAÚ - EXTRATO ORIGINAL DO BANCO (SEM ALTERAÇÃO)',tipo:'EXTRATO',hash:hs,extOrig:true});continue;}}
     const todasComp=pags.length>=2&&pags.every(p=>_ehCompTxt('',p.t));
     if(todasComp){pags.forEach((p,k)=>U.push({orig:n,ext,kind:'PAG',page:k,npages:pags.length,T:p.t,vals:p.vals,nomeN:'',bytes:buf,hash:hs,split:true}));}
     else{const T=pags.map(p=>p.t).join(' ');const vals=new Set();pags.forEach(p=>p.vals.forEach(v=>vals.add(v)));U.push({orig:n,ext,kind:'PAG',T,vals,nomeN,bytes:buf,hash:hs,txtRaw:T});}}
