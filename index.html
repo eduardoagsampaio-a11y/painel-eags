@@ -585,6 +585,7 @@ const A=RAW.annual, C=RAW.current, t=A.tot, ir=A.irpfm;
 const KEY='sistema_fin2026_v1';
 /* ===== VERSÃO DO PAINEL — atualizar a cada mudança (nº, data/hora e o que mudou) ===== */
 const VERSOES=[
+ {v:'2.13.1',em:'01/12/2026 13:15',mudou:['Nome do arquivo da fatura de cartão: usa o total da fatura (antes podia pegar a taxa de juros); fatura zerada sai sem valor no nome']},
  {v:'2.13.0',em:'01/12/2026 13:30',mudou:['Fechamento: nota fiscal de compra de produto (DANFE) deixou de ser confundida com DAS ou fatura de cartão — agora é identificada como nota de compra e cruzada com o que você lançou no painel (nota + compra no cartão)','Fechamento: “4.1 Serviços de terceiros” e “4.2 Aquisição de bens e equipamentos” separados, com produto, classificação e forma de pagamento; “4.3” lista as parcelas dentro das faturas do mês','Fechamento: nota paga no cartão e fatura zerada entram como documento identificado (seção 7.1), não mais como “sem lançamento”; saiu a linha de arquivos duplicados','Notas de fornecedores na tela separadas em serviços e compras de bens (⇄ troca de lista)','Organizar nomes da pasta: dá para corrigir o nome à mão, e a correção fica guardada','Forma de pagamento nas contas (PIX, boleto, débito…); compra lançada no cartão por engano pode voltar a ser conta à vista ou parcelada pelo editar','Cartões: dia de fechamento (sugere a fatura pela data da compra), cartão cancelado (só o resíduo), arquivar quando zerar, e fatura zerada não aparece como atrasada','🔑 Senhas de PDF: senhas extras para abrir boletos e faturas protegidos (o início do CNPJ já é tentado sozinho)']},
  {v:'2.12.0',em:'23/11/2026 13:50',mudou:['Compras (única, parcelada ou no cartão): campo “descrição do produto” e “classificação” do gasto, com lista pronta e opção de criar a sua','Novo botão “💳 cartões de crédito” em Contas a pagar: lista os cartões, vencimento, fatura do mês e compras de cada um; dali dá para cadastrar outro cartão, editar e lançar compra no cartão certo','Nota de produto (DANFE): a descrição do produto já vem preenchida ao arrastar a nota']},
  {v:'2.11.0',em:'23/11/2026 13:30',mudou:['Notas de compra de produto (DANFE / NF-e): o painel agora lê o VALOR TOTAL DA NOTA, o número e o nome do fornecedor (antes pegava o valor dos tributos)','Novo tipo “Compra paga no cartão de crédito”: a compra não vira conta a pagar — fica dentro do cartão escolhido, com o nº de parcelas e a fatura em que começa','Na linha de cada cartão aparecem as compras/parcelas que caem naquela fatura e a soma delas','Na lista de notas de fornecedor, a compra aparece como “no cartão · 10× · fatura de …”']},
@@ -2669,6 +2670,8 @@ async function _planoNomes(md,key,st){
     let l=cand[0];
     if(!l&&!u.vals.size&&as==='DARF'){const c2=linhas.filter(l=>l.tipo==='IMPOSTO'&&!l.debAut&&/DARF|SISPAG|TRIB/.test(_norm(l.lanc+' '+l.razao+' '+l.obs))&&!usado[l.i+'|GUIA']&&!parcDaLinha(-l.valor));if(c2.length===1)l=c2[0];}
     if(l){usado[l.i+'|'+(u.tipo==='COMPROVANTE'?'C':u.tipo)]=1;u.linha=l.i;u.valor=l.valor;}
+    else if(as==='CARTAO'){/* fatura de cartão sem saída no extrato: o valor é o TOTAL DA FATURA (nunca o maior número do PDF, que pode ser taxa de juros ou limite) */
+      const mt=T.match(/TOTAL D(?:EST)?A (?:SUA )?FATURA(?: E)?:?\s*(?:R\$)?\s*(\d{1,3}(?:\.\d{3})*,\d{2})/);u.valor=(mt&&!/NAO POSSUI VALOR A SER PAGO/.test(T))?parseBR(mt[1]):0;}
     else{const vs=[...u.vals].filter(x=>x>0);u.valor=vs.length?Math.max(...vs)/100:0;}
     const ct=T.match(/CONTRATO:?\s*0*(\d{6,8})/),pc=T.match(/PARCELA:?\s*0*(\d{1,3})\b/);
     u.g={as,comp:_compDe(T,u.orig),contrato:ct?ct[1]:'',parcela:pc&&as==='EMPRESTIMO'?pc[1]:'',inss:/PREVIDENCI|INSS/.test(T+' '+u.nomeN),cod:(T.match(/\b(1099|1082|0561|0588|2089|2372|1708)\b/)||[,''])[1]};}
@@ -2705,7 +2708,7 @@ async function _planoNomes(md,key,st){
   out.sort((a,b)=>a.ord[0]-b.ord[0]||a.ord[1]-b.ord[1]||a.ord[2]-b.ord[2]);
   const usados=new Set();
   out.forEach((o,k)=>{const nn=String(k+1).padStart(2,'0');
-    let nome=_fnSafe(nn+' - '+M3+' - '+o.ident+(o.valor?' - '+_vfmt(o.valor):'')+' - '+(o.tipo==='NF COMPRA'?'NOTA FISCAL':o.tipo))+'.'+o.u.ext;
+    let nome=_fnSafe(nn+' - '+M3+' - '+o.ident+(o.valor?' - '+_vfmt(o.valor):'')+' - '+(o.tipo==='NF COMPRA'?'NOTA FISCAL':(o.tipo==='GUIA'&&o.u.as==='CARTAO'?'FATURA':o.tipo)))+'.'+o.u.ext;
     /* nome corrigido à mão pelo Eduardo na janela de organizar: vale sempre para este arquivo */
     o.mk=o.u.hash?(o.u.hash+(o.u.split?':'+o.u.page:'')):null;if(o.mk&&S.nomesManuais&&S.nomesManuais[o.mk]){o.auto=nome;nome=_fnSafe((''+S.nomesManuais[o.mk]).replace(/\.[^.]+$/,''))+'.'+o.u.ext;o.manual=true;}
     while(usados.has(nome.toLowerCase()))nome=nome.replace(/(\.[^.]+)$/,' (2)$1');usados.add(nome.toLowerCase());o.novo=nome;});
