@@ -586,6 +586,7 @@ const A=RAW.annual, C=RAW.current, t=A.tot, ir=A.irpfm;
 const KEY='sistema_fin2026_v1';
 /* ===== VERSÃO DO PAINEL — atualizar a cada mudança (nº, data/hora e o que mudou) ===== */
 const VERSOES=[
+ {v:'2.15.0',em:'01/12/2026 14:35',mudou:['Mês fechado: área para arrastar um PDF ou arquivo (nota de fornecedor, boleto, guia, fatura, comprovante). O painel lê, preenche o que identificar e abre o formulário para conferir; o que não identificar você preenche','Avisa quando já existe conta do mesmo valor naquele mês, para não lançar em dobro']},
  {v:'2.14.0',em:'01/12/2026 14:10',mudou:['Meses fechados: botão “📂 mês” logo acima de Contas e notas abre o mês anterior para ver e alterar tudo','No mês fechado dá para incluir, alterar (descrição, valor, datas, forma de pagamento, produto, classificação), remover e dar baixa em contas','No mês fechado aparecem as notas de fornecedores daquele mês; dá para subir o PDF ou incluir à mão ali mesmo','Nota de fornecedor de mês já fechado não cria mais conta no mês aberto: o painel pergunta como foi paga (cartão com parcelas e fatura, à vista com data e forma, ou ainda não paga)']},
  {v:'2.13.2',em:'01/12/2026 13:35',mudou:['Nota de produto no layout novo (com quadro de IBS/CBS): o valor lido é o “Valor total da nota”, conferido pela conta produtos + frete − desconto (antes podia pegar o valor do IBS)']},
  {v:'2.13.1',em:'01/12/2026 13:15',mudou:['Nome do arquivo da fatura de cartão: usa o total da fatura (antes podia pegar a taxa de juros); fatura zerada sai sem valor no nome']},
@@ -1096,7 +1097,7 @@ function abrirMesesArq(){const sel=document.getElementById('ma-sel');const keys=
  const ord=['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];keys.sort((a,b)=>ord.indexOf(a)-ord.indexOf(b));
  if(!keys.length){document.getElementById('ma-body').innerHTML='<div class="desc" style="padding:10px">Ainda não há meses arquivados. Ao clicar em “iniciar novo mês”, o retrato do mês que fecha fica guardado aqui.</div>';sel.innerHTML='';}
  else{sel.innerHTML=keys.map(k=>`<option value="${k}">${(S.mesesArquivo[k].label||k)}</option>`).join('');renderMesArq(keys[keys.length-1]);sel.value=keys[keys.length-1];}
- document.getElementById('mesarq-modal').style.display='flex';}
+ const mdl=document.getElementById('mesarq-modal');mdl.ondragover=e=>e.preventDefault();mdl.ondrop=e=>e.preventDefault();mdl.style.display='flex';}
 function fecharMesArq(){document.getElementById('mesarq-modal').style.display='none';}
 function _arqEnviado(k){const f=S.fechados&&S.fechados[k];return !!(f&&f.enviado);}
 /* Mês já ENVIADO ao contador = fechado definitivamente: alterar exige autorização (digitar SIM) */
@@ -1138,14 +1139,14 @@ function _arqSetPago(k,c,pago,data){const m=S.mesesArquivo[k],aid=_arqAid(k,c);
 function _arqTiraConta(k,c){const m=S.mesesArquivo[k],aid=_arqAid(k,c);delete S.pagos[aid];delete S.arquivados[aid];if(S.pagoData)delete S.pagoData[aid];S.atrasadosExtra=(S.atrasadosExtra||[]).filter(x=>x.id!==aid);m.contas=(m.contas||[]).filter(x=>x!==c);}
 function _arqRefresca(k){try{persist();}catch(e){}try{renderAll();}catch(e){}try{renderTerceiros();}catch(e){}const md=document.getElementById('mesarq-modal');if(md&&md.style.display!=='none'&&k){const sel=document.getElementById('ma-sel');if(sel&&sel.value===k)renderMesArq(k);}}
 /* incluir / editar uma conta de mês fechado: descrição, valor, vencimento, paga ou não, data e forma de pagamento, produto e classificação */
-async function dlgArqConta(k,i){const m=S.mesesArquivo&&S.mesesArquivo[k];if(!m)return;if(!_arqAutorizar(k))return;const c=(i!=null&&m.contas)?m.contas[i]:null;const novo=!c;
-  const h=_dlgLinha('Descrição','<input id="da-desc" '+_DLG_W+' value="'+_esc(c?c.desc:'')+'">')
-   +_dlgLinha('Valor R$','<input id="da-val" inputmode="decimal" '+_DLG_IN+' value="'+(c?fmt(c.valor||0):'')+'">')
-   +_dlgLinha('Vencimento','<input type="date" id="da-venc" '+_DLG_IN+' value="'+_brParaISO(c?c.venc:'')+'">')
-   +_dlgLinha('Situação','<label style="font-size:13px"><input type="checkbox" id="da-pago"'+((novo||c.pago)?' checked':'')+'> paga em '+_esc(FULL[k]||k)+'</label> <span style="font-size:12px;color:var(--muted)">em</span> <input type="date" id="da-pgem" '+_DLG_IN+' value="'+_brParaISO(c?(c.pagoEm||''):'')+'">')
-   +_dlgLinha('Forma de pagamento','<select id="da-fp" '+_DLG_IN+'>'+_fpOpts(c&&c.fp)+'</select>')
-   +_dlgLinha('Produto / o que é','<input id="da-prod" '+_DLG_W+' value="'+_esc(c&&c.prod||'')+'">')
-   +_dlgLinha('Classificação','<select id="da-cat" '+_DLG_IN+'>'+_catOpts(c&&c.cat)+'</select>')
+async function dlgArqConta(k,i,pre){const m=S.mesesArquivo&&S.mesesArquivo[k];if(!m)return;if(!_arqAutorizar(k))return;const c=(i!=null&&m.contas)?m.contas[i]:null;const novo=!c;const d=c||pre||{};
+  const h=((pre&&pre.aviso)?'<div style="background:#fff8e1;border:1px solid #f0d58c;border-radius:8px;padding:8px 10px;font-size:12px;margin-bottom:8px">'+pre.aviso+'</div>':'')+_dlgLinha('Descrição','<input id="da-desc" '+_DLG_W+' value="'+_esc(d.desc||'')+'">')
+   +_dlgLinha('Valor R$','<input id="da-val" inputmode="decimal" '+_DLG_IN+' value="'+(d.valor!=null?fmt(+d.valor||0):'')+'">')
+   +_dlgLinha('Vencimento','<input type="date" id="da-venc" '+_DLG_IN+' value="'+_brParaISO(d.venc||'')+'">')
+   +_dlgLinha('Situação','<label style="font-size:13px"><input type="checkbox" id="da-pago"'+((novo?d.pago!==false:c.pago)?' checked':'')+'> paga em '+_esc(FULL[k]||k)+'</label> <span style="font-size:12px;color:var(--muted)">em</span> <input type="date" id="da-pgem" '+_DLG_IN+' value="'+_brParaISO(d.pagoEm||'')+'">')
+   +_dlgLinha('Forma de pagamento','<select id="da-fp" '+_DLG_IN+'>'+_fpOpts(d.fp)+'</select>')
+   +_dlgLinha('Produto / o que é','<input id="da-prod" '+_DLG_W+' value="'+_esc(d.prod||'')+'">')
+   +_dlgLinha('Classificação','<select id="da-cat" '+_DLG_IN+'>'+_catOpts(d.cat)+'</select>')
    +'<div style="font-size:11.5px;color:var(--muted);margin-top:6px">Mês fechado: a alteração não mexe no saldo de hoje. Conta marcada como não paga volta a aparecer em Atrasados.</div>';
   const g=id=>document.getElementById(id);
   const r=await _janela((novo?'➕ Incluir conta em ':'✏️ Alterar conta de ')+(FULL[k]||k),h,[{txt:'Cancelar',valor:false},{txt:'✅ Salvar',cls:'btn-excel',acao:()=>({desc:g('da-desc').value.trim(),valor:_parseValor(g('da-val').value),venc:_isoParaBR(g('da-venc').value),pago:g('da-pago').checked,pgem:_isoParaBR(g('da-pgem').value),fp:g('da-fp').value,prod:g('da-prod').value.trim(),cat:g('da-cat').value})}]);
@@ -1229,6 +1230,44 @@ function _arqTerceirosHTML(k){const TT=(S.terceiros||[]).filter(t=>t.mes===k).so
       +'<td>'+(p?'<span style="color:var(--green)">'+(p.cartao?'':'✓ ')+p.txt+'</span>':'<span style="color:#b58a00">sem pagamento informado</span>')+'</td>'
       +'<td style="white-space:nowrap"><button class="arqbtn" onclick="dlgPagtoNota(\''+t.k+'\')" title="Como foi paga, produto e classificação">✏ pagamento</button> <a href="#" onclick="arqTrocarTipo(\''+k+'\',\''+t.k+'\');return false" title="Trocar entre serviço e compra de bens" style="color:var(--muted);text-decoration:none">⇄</a> <a href="#" onclick="arqRemoverTerceiro(\''+k+'\',\''+t.k+'\');return false" style="color:var(--muted)">✕</a></td></tr>';});
   return h+'</table>';}
+/* ===== arrastar um arquivo para dentro do mês fechado: o painel lê, identifica o que der e abre o formulário já preenchido (01/12/2026) ===== */
+async function _txtArquivo(file){if(!/\.pdf$/i.test(file.name))return '';const lib=await _loadPdfjs();const buf=new Uint8Array(await file.arrayBuffer());let pdf=null;
+  try{pdf=await lib.getDocument({data:buf.slice()}).promise;}catch(e){if(e&&e.name==='PasswordException'){for(const pw of ['28423','28423619','28423619000128',...(S.senhasPdf||[])]){try{pdf=await lib.getDocument({data:buf.slice(),password:pw}).promise;break;}catch(e2){}}}}
+  if(!pdf)return null;let t='';for(let p=1;p<=pdf.numPages;p++){const pg=await pdf.getPage(p);const c=await pg.getTextContent();t+=' '+c.items.map(i=>i.str).join(' ');}return t;}
+/* palpite de conta a partir do texto de um boleto / guia / comprovante / fatura */
+function _palpiteConta(txt,nome,k){const T=_norm(txt||'').replace(/\s+/g,' '),N=_norm(nome||'').replace(/\.[A-Z0-9]+$/,'');const as=txt?_assunto(T,N):'';const comp=txt?_ehCompTxt(N,T):/COMPROV/.test(N);
+  const nomes={DAS:'DAS Simples Nacional',DARF:'DARF',EMPRESTIMO:'Empréstimo Caixa',PLANO:'Plano de saúde — Bradesco Saúde',CONTADOR:'Contador — Finoti',CARTAO:'Cartão de crédito — fatura',PROLAB:'Pró-labore'};
+  let desc=nomes[as]||'';if(as==='CARTAO'){const fin=(T.match(/XXXX[.\s]*(\d{4})\b/)||[])[1];if(fin)desc+=' (final '+fin+')';}
+  if(!desc){const fav=T.match(/(?:FAVORECIDO|BENEFICIARIO|RECEBEDOR|NOME DO RECEBEDOR|PARA|DESTINATARIO):?\s+([A-Z0-9&.\- ]{4,60}?)(?=\s+(?:CPF|CNPJ|CHAVE|AGENCIA|BANCO|INSTITUICAO|VALOR|DATA|\d{2}\.\d{3}))/);if(fav)desc=(as==='PIX'||/PIX/.test(T)?'PIX — ':'')+fav[1].trim();}
+  if(!desc)desc=(nome||'').replace(/\.[^.]+$/,'').replace(/^\d{1,2}\s*-\s*[A-Z]{3}\s*-\s*/i,'').replace(/\s*-\s*(GUIA|BOLETO|COMPROVANTE|FATURA|NOTA FISCAL)\s*$/i,'').trim();
+  const num=s=>parseBR(s);let valor=NaN,achouV=false;
+  const mv=T.match(/(?:VALOR (?:DO PAGAMENTO|PAGO|TOTAL|DO DOCUMENTO|DA TRANSFERENCIA|DA TRANSACAO|COBRADO|A PAGAR)|TOTAL D(?:EST)?A FATURA|VALOR TOTAL DO DOCUMENTO|VALOR:)\s*:?\s*(?:R\$)?\s*(\d{1,3}(?:\.\d{3})*,\d{2})/);
+  if(mv){valor=num(mv[1]);achouV=true;}else{const vs=(T.match(/R\$\s*\d{1,3}(?:\.\d{3})*,\d{2}/g)||[]).map(x=>num(x.replace(/R\$\s*/,''))).filter(x=>x>0);if(vs.length)valor=Math.max(...vs);}
+  const mm=String(MORDER.indexOf(k)+1).padStart(2,'0');const ds=(T.match(/\d{2}\/\d{2}\/\d{4}/g)||[]);
+  const md=T.match(/(?:DATA DO PAGAMENTO|PAGO EM|PAGAMENTO EFETUADO EM|DATA DA TRANSFERENCIA|DATA DA TRANSACAO|REALIZAD[OA] EM|DATA E HORA)\s*:?\s*(\d{2}\/\d{2}\/\d{4})/);
+  const mvn=T.match(/(?:VENCIMENTO|DATA DE VENCIMENTO|PAGAR ATE|PAGAVEL ATE)\s*:?\s*(\d{2}\/\d{2}\/\d{4})/);
+  const doMes=ds.find(d=>d.slice(3,5)===mm&&d.slice(6)==='2026')||'';const pgem=md?md[1]:(comp?doMes:'');const venc=mvn?mvn[1]:(pgem||doMes);
+  const fp=/\bPIX\b/.test(T)?'PIX':(/DEBITO AUTOMATICO/.test(T)?'Débito automático':(/BOLETO|LINHA DIGITAVEL|CODIGO DE BARRAS|NOSSO NUMERO/.test(T)?'Boleto':(/TRANSFERENCIA|\bTED\b/.test(T)?'Transferência':'')));
+  return {desc,valor:isNaN(valor)?null:valor,venc,pagoEm:pgem,pago:true,fp,identificou:!!(txt&&(nomes[as]||achouV)),comp,certoValor:achouV};}
+async function arqDropArquivos(k,files){const m=S.mesesArquivo&&S.mesesArquivo[k];if(!m)return;const L=[...(files||[])];if(!L.length)return;if(!_arqAutorizar(k))return;
+  const st=t=>{const e=document.getElementById('ma-drop-s');if(e)e.textContent=t;};let n=0;
+  for(const f of L){n++;st('lendo '+n+'/'+L.length+': '+f.name+'…');let txt='';try{txt=await _txtArquivo(f);}catch(e){txt='';}
+    if(txt===null){alert('Não consegui abrir "'+f.name+'" (PDF com senha que eu não tenho). Cadastre a senha em 🔑 Senhas de PDF, ou preencha os dados à mão.');txt='';}
+    /* nota de fornecedor (meu CNPJ é o tomador)? */
+    let tm=null;try{tm=txt?_tomadaDANFSe(txt):null;}catch(e){tm=null;}
+    if(tm){tm.mes=k;const ja=(S.terceiros||[]).find(t=>(''+t.n)===(''+tm.n)&&(t.cnpj||'').replace(/\D/g,'')===(tm.cnpj||'').replace(/\D/g,''));
+      if(ja){st('NF '+tm.n+' já estava lançada — abrindo o pagamento…');await dlgPagtoNota(ja.k);}else{S.terceiros.push(tm);persist();st('NF '+tm.n+' — '+tm.forn+': informe como foi paga…');await dlgPagtoNota(tm.k);}
+      _arqRefresca(k);continue;}
+    const p=_palpiteConta(txt,f.name,k);
+    const iguais=(p.valor!=null)?(m.contas||[]).filter(c=>Math.abs((+c.valor||0)-p.valor)<0.011).map(c=>c.desc):[];
+    p.aviso='<b>📎 '+_esc(f.name)+'</b><br>'+(p.identificou?'Preenchi com o que li do arquivo — <b>confira</b>'+(p.certoValor?'':' (o valor é um palpite)')+'.':'Não consegui identificar este arquivo: preencha os dados abaixo.')
+      +(iguais.length?'<br><span style="color:var(--red)">⚠ Já existe conta com este mesmo valor em '+_esc(FULL[k]||k)+': <b>'+iguais.map(_esc).join('; ')+'</b>. Se for o comprovante dela, cancele para não lançar em dobro.</span>':'');
+    st('confira os dados de '+f.name+'…');await dlgArqConta(k,null,p);}
+  st('');_arqRefresca(k);}
+function _arqDropHTML(k){return '<div id="ma-drop" ondragover="event.preventDefault();this.style.background=\'#e8f1fb\'" ondragleave="this.style.background=\'#f7f9fc\'" ondrop="event.preventDefault();this.style.background=\'#f7f9fc\';arqDropArquivos(\''+k+'\',event.dataTransfer.files)" style="border:2px dashed #b8c4d4;border-radius:10px;background:#f7f9fc;padding:12px 14px;margin:12px 0 4px;text-align:center;font-size:12.5px;color:var(--navy)">'
+  +'<b>📎 Arraste aqui um PDF ou arquivo de '+_esc(FULL[k]||k)+'</b> — nota de fornecedor, boleto, guia, fatura ou comprovante<br><span style="color:var(--muted);font-size:11.5px">Eu leio o arquivo, preencho o que identificar e você confere ou completa antes de salvar. </span>'
+  +'<label style="color:#1f4e78;text-decoration:underline;cursor:pointer;font-size:11.5px">ou escolha o arquivo<input type="file" multiple style="display:none" onchange="arqDropArquivos(\''+k+'\',this.files);this.value=\'\'"></label>'
+  +'<div id="ma-drop-s" style="font-size:11.5px;color:var(--muted);margin-top:4px;min-height:14px"></div></div>';}
 function marcarEnviadoArq(k){if(!S.fechados)S.fechados={};if(!S.fechados[k])S.fechados[k]={em:new Date().toLocaleString('pt-BR')};S.fechados[k].enviado=true;S.fechados[k].enviadoEm=new Date().toLocaleString('pt-BR');persist();renderMesArq(k);try{renderNavMeses();renderFmHist();}catch(e){}}
 function renderMesArq(k){const m=S.mesesArquivo&&S.mesesArquivo[k];if(!m){document.getElementById('ma-body').innerHTML='';return;}
  const r=m.resumo||{};const env=_arqEnviado(k);const esc=x=>(''+(x==null?'':x)).replace(/&/g,'&amp;').replace(/</g,'&lt;');
@@ -1244,6 +1283,7 @@ function renderMesArq(k){const m=S.mesesArquivo&&S.mesesArquivo[k];if(!m){docume
  h+='<table style="width:100%;border-collapse:collapse;font-size:11.5px"><tr style="color:var(--muted);text-align:left"><th>NF</th><th>Cliente</th><th style="text-align:right">Bruto</th><th style="text-align:right">Líquido</th><th>Recebimento</th></tr>';
  (m.notas||[]).forEach((n,i)=>{h+=`<tr style="border-top:1px solid var(--line)"><td>${esc(n.n)}</td><td>${esc(n.cli||'')}</td><td style="text-align:right">${brl(n.bruto||0)}</td><td style="text-align:right">${brl(n.liq||0)}</td><td><button class="arqbtn" onclick="arqToggleReceb('${k}',${i})" title="clique para mudar">${n.recebido?'<span style="color:var(--green)">✓ recebida'+(n.recebidoEm?' '+esc(n.recebidoEm):'')+'</span>':'<span style="color:#b58a00">— a receber</span>'}</button></td></tr>`;});
  h+='</table>';
+ h+=_arqDropHTML(k);
  h+='<div style="font-weight:700;color:var(--navy);font-size:12.5px;margin:12px 0 4px;display:flex;justify-content:space-between;align-items:center"><span>💳 Contas do mês</span><button class="arqbtn" onclick="arqAddConta(\''+k+'\')">+ incluir conta neste mês</button></div>';
  h+='<table style="width:100%;border-collapse:collapse;font-size:11.5px"><tr style="color:var(--muted);text-align:left"><th>Conta</th><th>Venc.</th><th style="text-align:right">Valor · alterar</th><th>Situação</th></tr>';
  (m.contas||[]).forEach((c,i)=>{h+=`<tr style="border-top:1px solid var(--line)"><td>${esc(c.desc)}${(c.prod||c.cat||c.fp)?'<div style="font-size:10.5px;color:var(--muted)">'+(c.fp?'💸 '+esc(c.fp)+' ':'')+esc(c.prod||'')+(c.cat?' · 🏷 '+esc(c.cat):'')+'</div>':''}</td><td>${esc(c.venc||'')}</td><td style="text-align:right;white-space:nowrap">${brl(c.valor||0)} <a href="#" onclick="dlgArqConta('${k}',${i});return false" title="alterar descrição, valor, datas e forma de pagamento" style="color:var(--muted);text-decoration:none">✎</a> <a href="#" onclick="arqRemoverConta('${k}',${i});return false" title="remover esta conta deste mês" style="color:var(--muted);text-decoration:none">🗑</a></td><td><button class="arqbtn" onclick="arqTogglePago('${k}',${i})" title="clique para dar baixa / desfazer">${c.pago?'<span style="color:var(--green)">✓ paga'+(c.pagoEm?' '+esc(c.pagoEm):'')+'</span>':'<span style="color:var(--red)">✗ não paga — dar baixa</span>'}</button></td></tr>`;});
