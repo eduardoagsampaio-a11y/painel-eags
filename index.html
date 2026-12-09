@@ -586,6 +586,7 @@ const A=RAW.annual, C=RAW.current, t=A.tot, ir=A.irpfm;
 const KEY='sistema_fin2026_v1';
 /* ===== VERSÃO DO PAINEL — atualizar a cada mudança (nº, data/hora e o que mudou) ===== */
 const VERSOES=[
+ {v:'2.15.2',em:'09/12/2026 10:25',mudou:['Previsão do DAS: o painel confundia o DAS de novembro/2025 (pago em janeiro/2026) com o de novembro/2026 e mostrava R$ 9.772,66 como valor de documento. Agora confere o ano e a data do pagamento; sem guia, a previsão volta a ser calculada pelas notas emitidas']},
  {v:'2.15.1',em:'01/12/2026 14:55',mudou:['Kit do fechamento: o PDF original do extrato do banco agora entra como arquivo separado, sem nenhuma alteração, com o nome organizado (“ITAÚ - EXTRATO ORIGINAL DO BANCO”), na pasta do fechamento e no ZIP']},
  {v:'2.15.0',em:'01/12/2026 14:35',mudou:['Mês fechado: área para arrastar um PDF ou arquivo (nota de fornecedor, boleto, guia, fatura, comprovante). O painel lê, preenche o que identificar e abre o formulário para conferir; o que não identificar você preenche','Avisa quando já existe conta do mesmo valor naquele mês, para não lançar em dobro']},
  {v:'2.14.0',em:'01/12/2026 14:10',mudou:['Meses fechados: botão “📂 mês” logo acima de Contas e notas abre o mês anterior para ver e alterar tudo','No mês fechado dá para incluir, alterar (descrição, valor, datas, forma de pagamento, produto, classificação), remover e dar baixa em contas','No mês fechado aparecem as notas de fornecedores daquele mês; dá para subir o PDF ou incluir à mão ali mesmo','Nota de fornecedor de mês já fechado não cria mais conta no mês aberto: o painel pergunta como foi paga (cartão com parcelas e fatura, à vista com data e forma, ou ainda não paga)']},
@@ -834,10 +835,15 @@ function notasEmitidasMes(key){
    return out;}
  return [];}
 /* DAS Simples PAGO (da guia) referente a uma competência — detecta no extrato (obs "SIMPLES - MÊS") ou usa o que o usuário informou */
-function dasPagoDetect(key){const alvo=_norm(FULL[key]||key);let tot=0,achou=false;
+function dasPagoDetect(key){const alvo=_norm(FULL[key]||key);let tot=0,achou=false;const ki=['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'].indexOf(key);
  Object.keys(RAWL||{}).forEach(k=>{(RAWL[k]&&RAWL[k].rows||[]).forEach(r=>{const v=+r[5]||0;if(v>=0)return;
    const razao=_norm(r[3]),obs=_norm(r[2]);if(!(razao.includes('SIMPLES')||obs.includes('SIMPLES')))return;
-   if(obs.includes(alvo)){tot+=Math.abs(v);achou=true;}});});
+   if(!obs.includes(alvo))return;
+   /* a competência tem de ser de 2026: "NOVEMBRO / 2025" pago em jan/2026 é o DAS do ANO ANTERIOR (corrigido em 09/12/2026) */
+   const ano=obs.match(/\b(20\d{2})\b/);if(ano&&ano[1]!=='2026')return;
+   /* e a guia só pode ter sido paga DEPOIS do mês da competência */
+   const d=(''+(r[0]||'')).match(/^(\d{2})\/(\d{2})\/(\d{4})/);if(d&&ki>=0){const ym=(+d[3])*12+(+d[2]-1);if(ym<=2026*12+ki)return;}
+   tot+=Math.abs(v);achou=true;});});
  return achou?+tot.toFixed(2):null;}
 /* DAS daquela competência que foi para um PARCELAMENTO (não foi pago por guia na época) */
 function dasParceladoMes(key){const order=['JANEIRO','FEVEREIRO','MARÇO','ABRIL','MAIO','JUNHO','JULHO','AGOSTO','SETEMBRO','OUTUBRO','NOVEMBRO','DEZEMBRO'];
