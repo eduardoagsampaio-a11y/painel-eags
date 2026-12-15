@@ -150,7 +150,7 @@ body.discreet .bar-fill{color:rgba(255,255,255,.30) !important}
    <div class="ng">MESES 2026</div>
    <div class="chips" id="nav-meses"></div>
    <div class="ng">VER</div>
-   <a href="#mes">📍 Mês atual</a><a href="#emp">🏦 Empréstimos</a><a href="#resumo">📆 Ano</a>
+   <a href="#mes">📍 Mês atual</a><a href="#proximo" title="Prévia dos custos do mês seguinte: impostos das notas deste mês, fixos, parcelas e cartões">🔮 Próximo mês</a><a href="#emp">🏦 Empréstimos</a><a href="#resumo">📆 Ano</a>
    <a href="#extrato">📑 Extrato mês a mês</a><a href="#notas-mes">🧾 Notas emitidas</a><a href="#ir">🧮 Imposto de Renda</a><a href="#simples">📊 Simples</a><a href="#atrasados">⏰ Atrasados</a>
    <a href="#" onclick="abrirMesesArq();return false" title="Retrato completo dos meses já fechados">📅 Meses anteriores</a>
    <a href="#" onclick="abrirGraficos();return false">📈 Gráficos</a>
@@ -263,9 +263,10 @@ body.discreet .bar-fill{color:rgba(255,255,255,.30) !important}
    </div>
  </div>
 
- <div class="section-title" id="proximo">Débitos fixos do mês seguinte</div>
- <div class="card"><h2>Previsão dos fixos que se repetem</h2>
-   <div class="desc">Impostos, pró-labore, plano de saúde, empréstimos, contador e cartão. Clique numa categoria para filtrar, ou em Total para ver tudo.</div>
+ <div class="section-title" id="proximo">Prévia de custos do mês seguinte<span id="prox-mes"></span></div>
+ <div class="card"><h2>O que já dá para saber que vai sair</h2>
+   <div class="desc">Impostos das notas emitidas neste mês (DAS, e IRRF se a retirada passar de R$ 50 mil), pró-labore, plano de saúde, empréstimos, contador, parcelas e faturas de cartão já lançadas. Clique numa categoria para filtrar, ou em Total para ver tudo.</div>
+   <div id="prox-kpis" class="grid" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:10px"></div>
    <div id="prox-btns" style="display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 12px"></div>
    <div id="prox-list"></div>
    <div class="foot-row"><span id="prox-lbl">Total dos fixos do mês seguinte</span><span id="prox-total" class="neg hl"></span></div>
@@ -586,6 +587,7 @@ const A=RAW.annual, C=RAW.current, t=A.tot, ir=A.irpfm;
 const KEY='sistema_fin2026_v1';
 /* ===== VERSÃO DO PAINEL — atualizar a cada mudança (nº, data/hora e o que mudou) ===== */
 const VERSOES=[
+ {v:'2.16.0',em:'15/12/2026 19:50',mudou:['Novo atalho "🔮 Próximo mês" no menu VER: abre a prévia de custos do mês seguinte, com o nome do mês e o resumo por grupo (impostos, fixos, cartões e parcelas, total).','A prévia agora inclui o IRRF de 10% quando a retirada do mês passa de R$ 50 mil (é pago no mês seguinte).','Cartões: a prévia usa as compras e parcelas já lançadas para a fatura do mês seguinte, e passa a incluir os cartões adicionais (antes só aparecia o cartão principal). Cartão cancelado sem parcela no mês seguinte não entra.','DAS e demais valores previstos ficam marcados como "previsto" ou "estimativa".']},
  {v:'2.15.2',em:'09/12/2026 10:25',mudou:['Previsão do DAS: o painel confundia o DAS de novembro/2025 (pago em janeiro/2026) com o de novembro/2026 e mostrava R$ 9.772,66 como valor de documento. Agora confere o ano e a data do pagamento; sem guia, a previsão volta a ser calculada pelas notas emitidas']},
  {v:'2.15.1',em:'01/12/2026 14:55',mudou:['Kit do fechamento: o PDF original do extrato do banco agora entra como arquivo separado, sem nenhuma alteração, com o nome organizado (“ITAÚ - EXTRATO ORIGINAL DO BANCO”), na pasta do fechamento e no ZIP']},
  {v:'2.15.0',em:'01/12/2026 14:35',mudou:['Mês fechado: área para arrastar um PDF ou arquivo (nota de fornecedor, boleto, guia, fatura, comprovante). O painel lê, preenche o que identificar e abre o formulário para conferir; o que não identificar você preenche','Avisa quando já existe conta do mesmo valor naquele mês, para não lançar em dobro']},
@@ -943,7 +945,10 @@ function debitosFixosProx(){const o={'Impostos':[],'Pró-labore':[],'Plano de sa
   if(id==='prolab')add('Pró-labore',id,'Pró-labore',c.valor,c.venc);
   else if(id==='plano')add('Plano de saúde',id,'Plano de saúde — Bradesco Saúde',c.valor,c.venc);
   else if(id==='contador')add('Contador',id,'Contador — Finoti',c.valor,c.venc);
-  else if(_ehCartaoId(id))add('Cartão',id,'Cartão de crédito'+(c.ident?' — '+c.ident:'')+' (vence dia '+(''+(c.venc||'')).slice(0,2)+')',c.valor,c.venc);
+  else if(_ehCartaoId(id)){const ymp=_ymAtual()+1,cps=_comprasCartaoMes(c.id,ymp),sm=+cps.reduce((a,x)=>a+x.v,0).toFixed(2),nm='Cartão de crédito'+(c.ident?' — '+c.ident:'');
+    if((S.periodic&&S.periodic[id]==='unico')||(S.naoFixo&&S.naoFixo[id])){}
+    else if(sm>0.005)o['Cartão'].push({id,desc:nm+' — fatura de '+_ymLabel(ymp)+': '+cps.length+(cps.length>1?' compras/parcelas lançadas':' compra/parcela lançada'),valor:sm,venc:c.venc,per:'mensal',est:c.cancelado?'':'só o que já está lançado'});
+    else if(!c.cancelado&&c.valor>0.005)o['Cartão'].push({id,desc:nm+' — sem compras lançadas para '+_ymLabel(ymp)+' (repete a fatura deste mês)',valor:c.valor,venc:c.venc,per:'mensal',est:'estimativa'});}
   else if(id.startsWith('emp'))add('Empréstimos',id,c.desc,c.valor,c.venc);
   else if(id.startsWith('parcP_')){const p=(S.parcelamentos||[]).find(x=>'parcP_'+x.id===id);
     if(p){const cp=!!S.pagos[id];const nn=Math.min(p.nparc,(p.pagas||0)+(cp?1:2));const nome=p.nome?p.nome.replace(/\s*\(\d+×?\)\s*$/,''):'Parcelamento de impostos';
@@ -955,13 +960,17 @@ function debitosFixosProx(){const o={'Impostos':[],'Pró-labore':[],'Plano de sa
   else add('Outros',id,c.desc,c.valor,c.venc);}); /* manuais/fixos diversos (ex.: Alvará → classificar como anual) */
  const DRp=dasDeNotas(getNotas(),mesKeyCorrente());
  add('Impostos','das_estimado','DAS — comp. '+mesref+' · Simples '+(DRp.efe*100).toFixed(2).replace('.',',')+'% − ISS retido, s/ NF bruto '+brl0(DRp.bruto),DRp.valor,'20/'+mesref);
+ o['Impostos'].forEach(x=>{if(x.id==='das_estimado')x.est='previsto · sobe a cada nota emitida';});
+ /* IRRF 10% quando a distribuição de lucro deste mês passa de R$ 50 mil — é pago no mês seguinte */
+ const tpf=(S.transfList||[]).reduce((s,x)=>s+(+x.valor||0),0);
+ if(tpf>50000)o['Impostos'].push({id:'irrf_prox',desc:'IRRF 10% s/ distribuição de lucro — comp. '+mesref+' (transf. '+brl0(tpf)+' até agora)',valor:+(tpf*0.10).toFixed(2),venc:'20/'+mesref,per:'mensal',est:'previsto',semGear:true});
  const dord=c=>{const v=(''+(c.venc||'')).slice(0,2);const n=parseInt(v,10);return isNaN(n)?99:n;};
  PROXCATS.forEach(cat=>o[cat].sort((a,b)=>dord(a)-dord(b)));
  return o;}
 function ajustarAliqDAS(){const cur=((S.aliqDAS!=null?S.aliqDAS:0.106)*100).toFixed(2).replace('.',',');const v=prompt('Alíquota efetiva do DAS (% sobre o faturamento emitido no mês).\nPeça a alíquota exata ao Finoti para precisão:',cur);if(v===null)return;const n=parseBR(v);if(!isNaN(n)&&n>0&&n<100){S.aliqDAS=n/100;persist();renderProx();}}
 function proxRow(c,cat){const dia=(''+(c.venc||'')).slice(0,2);const tg=cat==='Impostos'?'imp':'fix';const per=c.per||getPeriod(c.id);
- const perTag=per==='anual'?'<span class="tag est">anual · jan</span>':'';
- return `<div class="item"><div class="body"><div class="nm">${c.desc}</div><div class="meta">${dia?`<span class="venc">📅 dia ${dia}</span>`:''}<span class="tag ${tg}">${cat}</span>${perTag}<span class="gear" onclick="classificarFixo('${c.id}')" title="Definir periodicidade (mensal / anual / único)">⚙</span></div></div><div class="val">${brl(c.valor)}</div></div>`;}
+ const perTag=(per==='anual'?'<span class="tag est">anual · jan</span>':'')+(c.est?'<span class="tag est">'+c.est+'</span>':'');const gear=c.semGear?'':`<span class="gear" onclick="classificarFixo('${c.id}')" title="Definir periodicidade (mensal / anual / único)">⚙</span>`;
+ return `<div class="item"><div class="body"><div class="nm">${c.desc}</div><div class="meta">${dia?`<span class="venc">📅 dia ${dia}</span>`:''}<span class="tag ${tg}">${cat}</span>${perTag}${gear}</div></div><div class="val">${brl(c.valor)}</div></div>`;}
 function setProxCat(cat){S.proxCat=cat;persist();renderProx();}
 function classificarFixo(id){S.periodic=S.periodic||{};const cur=getPeriod(id);
  const v=prompt('Com que frequência esse débito se repete?\n\n1 = Mensal (fixo todo mês)\n2 = Anual (só em janeiro, ex.: Alvará)\n3 = Único (não repete)',cur==='anual'?'2':cur==='unico'?'3':'1');
@@ -972,8 +981,13 @@ function revisarFixos(){const arr=[];getContas().forEach(c=>{if(!c.fromAtraso)ar
  for(const it of arr){const cur=getPeriod(it.id);const v=prompt('Periodicidade de:\n'+it.desc+'  ('+brl(it.valor)+')\n\n1 = Mensal (fixo)\n2 = Anual (janeiro)\n3 = Único (não repete)\n\n[Cancelar mantém como está]',cur==='anual'?'2':cur==='unico'?'3':'1');
    if(v!==null){const np={'1':'mensal','2':'anual','3':'unico'}[(''+v).trim()];if(np)S.periodic[it.id]=np;}}
  persist();renderProx();alert('Revisão concluída.');}
+function proxMesNome(){const p=(C.mesref||'Agosto/2026').split('/');const n=proxMesNum();return MFULL[n-1]+'/'+((+p[1]||2026)+(n===1?1:0));}
 function renderProx(){const d=debitosFixosProx();const cur=S.proxCat||'Total';
  const totAll=PROXCATS.reduce((s,cat)=>s+(d[cat]||[]).reduce((a,c)=>a+c.valor,0),0);
+ const sub=cs=>cs.reduce((s,cat)=>s+(d[cat]||[]).reduce((a,c)=>a+c.valor,0),0),pm=proxMesNome();
+ const em=document.getElementById('prox-mes');if(em)em.textContent=' — '+pm;
+ const ek=document.getElementById('prox-kpis');if(ek){const K=[['Impostos',sub(['Impostos']),'DAS das notas deste mês, INSS, parcelamentos, IRRF','red'],['Fixos',sub(['Pró-labore','Plano de saúde','Empréstimos','Contador']),'pró-labore, plano, empréstimos, contador','navy'],['Cartões e parcelas',sub(['Cartão','Outros']),'faturas e compras parceladas já lançadas','navy'],['Total previsto',totAll,'a sair em '+pm,'red']];
+   ek.innerHTML=K.map(x=>`<div class="kpi ${x[3]}"><div class="lbl">${x[0]}</div><div class="val hl">${brl0(x[1])}</div><div class="note">${x[2]}</div></div>`).join('');}
  let btns=`<button class="mbtn ${cur==='Total'?'active':''}" onclick="setProxCat('Total')">Total · ${brl0(totAll)}</button>`;
  PROXCATS.forEach(cat=>{const arr=d[cat]||[];if(!arr.length)return;const sub=arr.reduce((a,c)=>a+c.valor,0);
    btns+=`<button class="mbtn ${cur===cat?'active':''}" onclick="setProxCat('${cat}')">${cat} · ${brl0(sub)}</button>`;});
@@ -987,7 +1001,7 @@ function renderProx(){const d=debitosFixosProx();const cur=S.proxCat||'Total';
  document.getElementById('prox-list').innerHTML=html;
  const shown=cur==='Total'?totAll:(d[cur]||[]).reduce((a,c)=>a+c.valor,0);
  document.getElementById('prox-total').textContent=brl(shown);
- document.getElementById('prox-lbl').textContent=cur==='Total'?'Total dos fixos do mês seguinte':('Total — '+cur);
+ document.getElementById('prox-lbl').textContent=cur==='Total'?('Total previsto para '+pm):('Total — '+cur);
  /* itens fora do mensal (anual/único) — mostra para reclassificar */
  const nomes={};getContas().forEach(c=>{if(!c.fromAtraso)nomes[''+c.id]=c.desc;});nomes['das_estimado']='DAS estimado';
  const fora=[];const per=S.periodic||{};Object.keys(per).forEach(id=>{if(per[id]!=='mensal'&&!_ehExtra(id))fora.push(id);});
