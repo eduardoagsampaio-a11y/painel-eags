@@ -587,6 +587,7 @@ const A=RAW.annual, C=RAW.current, t=A.tot, ir=A.irpfm;
 const KEY='sistema_fin2026_v1';
 /* ===== VERSÃO DO PAINEL — atualizar a cada mudança (nº, data/hora e o que mudou) ===== */
 const VERSOES=[
+ {v:'2.16.1',em:'15/12/2026 19:40',mudou:['Retenção mensal de 10%: o aviso dizia que o IRRF pago em janeiro e abril, maior que os 10%, indicava outras retiradas pessoais. A diferença é multa e juros das guias pagas com atraso; o texto foi corrigido.']},
  {v:'2.16.0',em:'15/12/2026 19:50',mudou:['Novo atalho "🔮 Próximo mês" no menu VER: abre a prévia de custos do mês seguinte, com o nome do mês e o resumo por grupo (impostos, fixos, cartões e parcelas, total).','A prévia agora inclui o IRRF de 10% quando a retirada do mês passa de R$ 50 mil (é pago no mês seguinte).','Cartões: a prévia usa as compras e parcelas já lançadas para a fatura do mês seguinte, e passa a incluir os cartões adicionais (antes só aparecia o cartão principal). Cartão cancelado sem parcela no mês seguinte não entra.','DAS e demais valores previstos ficam marcados como "previsto" ou "estimativa".']},
  {v:'2.15.2',em:'09/12/2026 10:25',mudou:['Previsão do DAS: o painel confundia o DAS de novembro/2025 (pago em janeiro/2026) com o de novembro/2026 e mostrava R$ 9.772,66 como valor de documento. Agora confere o ano e a data do pagamento; sem guia, a previsão volta a ser calculada pelas notas emitidas']},
  {v:'2.15.1',em:'01/12/2026 14:55',mudou:['Kit do fechamento: o PDF original do extrato do banco agora entra como arquivo separado, sem nenhuma alteração, com o nome organizado (“ITAÚ - EXTRATO ORIGINAL DO BANCO”), na pasta do fechamento e no ZIP']},
@@ -1826,7 +1827,7 @@ function renderIR(){
  const MM=mesesTodos(),totRet=MM.reduce((s,m)=>s+(m.retirada||0),0),totRec=MM.reduce((s,m)=>s+(m.retencao||0),0);
  h+=`<tr><td><b>Total</b></td><td><b>${fmt0(totRet)}</b></td><td></td><td class="neg"><b>${fmt0(totRec)}</b></td></tr>`;
  document.getElementById('tbl-ir').innerHTML=h;
- document.getElementById('ir-note').innerHTML=`Você informou IRRF de <b>R$ 10.542,36 (jan)</b> e <b>R$ 10.222,00 (abr)</b> — acima da estimativa de 10%. Sinal de que há outros pagamentos pessoais a reclassificar.`;
+ document.getElementById('ir-note').innerHTML=`As guias de IRRF de <b>janeiro (R$ 10.542,36)</b> e <b>abril (R$ 10.222,00)</b> foram pagas com atraso: a diferença para os 10% da tabela (R$ 8.476,62 e R$ 9.500,00) é <b>multa e juros</b>, não retirada a mais. Na conta do imposto anual vale como crédito só o imposto (os 10%), sem a multa e os juros.`;
  const saldo=ir.retido_proj-ir.imposto;
  document.getElementById('ir-anual').innerHTML=`<div class="irline"><span>Rendimento anual projetado</span><b>${brl0(ir.rend_total)}</b></div>
   <div class="irline"><span>· Lucros distribuídos</span><span>${brl0(ir.lucros_proj)}</span></div>
