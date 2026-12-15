@@ -180,6 +180,7 @@ body.discreet .bar-fill{color:rgba(255,255,255,.30) !important}
  </header>
 
  <div id="semaforo"></div>
+ <div id="impostometro"></div>
 
  <div class="section-title" id="mes">Resumo do mês</div>
  <div class="grid kpis" id="kpis-mes"></div>
@@ -588,6 +589,7 @@ const A=RAW.annual, C=RAW.current, t=A.tot, ir=A.irpfm;
 const KEY='sistema_fin2026_v1';
 /* ===== VERSÃO DO PAINEL — atualizar a cada mudança (nº, data/hora e o que mudou) ===== */
 const VERSOES=[
+ {v:'2.17.0',em:'15/12/2026 20:05',mudou:['Novo IMPOSTÔMETRO no topo do painel: total de imposto pago no ano e nos últimos 12 meses (o que saiu da conta + o ISS retido pelos clientes), com o percentual sobre o faturamento bruto e o detalhe mês a mês.']},
  {v:'2.16.2',em:'15/12/2026 19:50',mudou:['Prévia do mês seguinte: mostra o saldo trazido do mês atual (saldo em conta hoje, menos as contas ainda em aberto, mais as notas a receber) e quanto sobra ou falta depois dos custos previstos.']},
  {v:'2.16.1',em:'15/12/2026 19:40',mudou:['Retenção mensal de 10%: o aviso dizia que o IRRF pago em janeiro e abril, maior que os 10%, indicava outras retiradas pessoais. A diferença é multa e juros das guias pagas com atraso; o texto foi corrigido.']},
  {v:'2.16.0',em:'15/12/2026 19:50',mudou:['Novo atalho "🔮 Próximo mês" no menu VER: abre a prévia de custos do mês seguinte, com o nome do mês e o resumo por grupo (impostos, fixos, cartões e parcelas, total).','A prévia agora inclui o IRRF de 10% quando a retirada do mês passa de R$ 50 mil (é pago no mês seguinte).','Cartões: a prévia usa as compras e parcelas já lançadas para a fatura do mês seguinte, e passa a incluir os cartões adicionais (antes só aparecia o cartão principal). Cartão cancelado sem parcela no mês seguinte não entra.','DAS e demais valores previstos ficam marcados como "previsto" ou "estimativa".']},
@@ -1033,7 +1035,20 @@ function renderSemaforo(){const el=document.getElementById('semaforo');if(!el)re
  if(qv)chips+=`<div class="semchip red"><div class="s-l">⚠ Contas vencidas (${qv})</div><div class="s-v hl">${brl0(vv)}</div></div>`;
  chips+=`<div class="semchip ${q7?'amber':'green'}"><div class="s-l">📅 Vencem em 7 dias (${q7})</div><div class="s-v hl">${brl0(v7)}</div></div>`;
  chips+= atras>0?`<div class="semchip red"><div class="s-l">🧾 Impostos atrasados</div><div class="s-v hl">${brl0(atras)}</div></div>`:`<div class="semchip green"><div class="s-l">🧾 Impostos</div><div class="s-v">✓ em dia</div></div>`;
- el.innerHTML='<div class="semrow">'+chips+'</div>';}
+ el.innerHTML='<div class="semrow">'+chips+'</div>';try{renderImpostometro();}catch(e){console.log('impostometro',e);}}
+/* ---------- Impostômetro: todo imposto pago no ano e nos últimos 12 meses ---------- */
+function impostometroDados(){const ci=MORDER.indexOf(mesKeyCorrente()),ms=mesesTodos(),L=[];
+ for(let i=0;i<=ci;i++){const k=MORDER[i],m=ms.find(x=>x.mes===k);const p=m?(+m.impostos||0):0;let r=0,b=0;
+  try{const a=aliqComp(k);(notasEmitidasMes(k)||[]).forEach(n=>{const br=_brutoNota(n,a);b+=br;if(n.liq==null||!_issRetido(n))return;const d=br-(+n.liq);if(d>0.01)r+=d;});}catch(e){}
+  L.push({k,p:+p.toFixed(2),r:+r.toFixed(2),b,prev:!!(m&&m.estimativa)});}
+ const som=A=>({p:A.reduce((s,x)=>s+x.p,0),r:A.reduce((s,x)=>s+x.r,0),b:A.reduce((s,x)=>s+x.b,0)});
+ const ano=som(L),d12=som(L.slice(-12));return {L,ano,d12,faltam:Math.max(0,12-L.length)};}
+function renderImpostometro(){const el=document.getElementById('impostometro');if(!el)return;const D=impostometroDados(),anoN=(C.mesref||'/2026').split('/')[1]||'2026',cur=(C.mesref||'').split('/')[0];
+ const bloco=(tit,x,obs)=>{const t=x.p+x.r,pc=x.b>0?(t/x.b*100).toFixed(1).replace('.',',')+'% do faturamento bruto':'';
+  return `<div style="flex:1;min-width:240px"><div style="font-size:11px;font-weight:800;letter-spacing:.8px;color:#f3c7c1;text-transform:uppercase">${tit}</div><div class="hl" style="font-size:30px;font-weight:800;color:#fff;font-variant-numeric:tabular-nums;line-height:1.2">${brl(t)}</div><div style="font-size:12px;color:#f6dcd8;line-height:1.45">pago pela empresa <b class="hl" style="color:#fff">${brl0(x.p)}</b> · ISS retido pelos clientes <b class="hl" style="color:#fff">${brl0(x.r)}</b>${pc?'<br>≈ '+pc:''}${obs?'<br>'+obs:''}</div></div>`;};
+ const obs12=D.faltam>0?('faltam '+D.faltam+' mês(es) de '+(+anoN-1)+', que não estão no painel'):(D.L.length===12?'em dezembro coincide com o ano':'');
+ const linhas=D.L.map(x=>`<div class="irline" style="color:#fff;border-color:rgba(255,255,255,.25)"><span>${FULL[x.k]||x.k}${x.prev?' (em curso)':''}</span><span>pago ${brl0(x.p)} · ISS retido ${brl0(x.r)} · <b class="hl">${brl0(x.p+x.r)}</b></span></div>`).join('');
+ el.innerHTML=`<div style="background:linear-gradient(135deg,#8e2f25,#c0392b);border-radius:14px;padding:16px 22px;margin:14px 0 4px;box-shadow:0 2px 10px rgba(142,47,37,.25)"><div style="font-weight:800;color:#fff;font-size:15px;margin-bottom:8px">🧾 IMPOSTÔMETRO <span style="font-weight:600;font-size:12px;color:#f6dcd8">— tudo que já saiu em imposto, até ${cur}</span></div><div style="display:flex;gap:26px;flex-wrap:wrap">${bloco('No ano de '+anoN,D.ano,'')}${bloco('Últimos 12 meses',D.d12,obs12)}</div><details style="margin-top:8px"><summary style="cursor:pointer;color:#fff;font-size:12px;font-weight:700">ver mês a mês</summary><div style="margin-top:6px">${linhas}</div><div style="font-size:11.5px;color:#f6dcd8;margin-top:6px">"Pago pela empresa" = DAS, parcelamentos de impostos, INSS do pró-labore e IRRF que saíram da conta em cada mês (com multa e juros, quando houve). "ISS retido" = o que os clientes descontaram das notas emitidas no mês. O mês em curso conta só o que já está marcado como pago.</div></details></div>`;}
 /* ---------- Painel IRRF ---------- */
 function renderIRRF(){const el=document.getElementById('irrf-body');if(!el)return;
  const meses=A.meses.filter(m=>m.acima50&&m.retencao>0);
