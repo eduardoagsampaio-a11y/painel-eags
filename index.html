@@ -266,6 +266,7 @@ body.discreet .bar-fill{color:rgba(255,255,255,.30) !important}
  <div class="section-title" id="proximo">Prévia de custos do mês seguinte<span id="prox-mes"></span></div>
  <div class="card"><h2>O que já dá para saber que vai sair</h2>
    <div class="desc">Impostos das notas emitidas neste mês (DAS, e IRRF se a retirada passar de R$ 50 mil), pró-labore, plano de saúde, empréstimos, contador, parcelas e faturas de cartão já lançadas. Clique numa categoria para filtrar, ou em Total para ver tudo.</div>
+   <div id="prox-saldo"></div>
    <div id="prox-kpis" class="grid" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:10px"></div>
    <div id="prox-btns" style="display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 12px"></div>
    <div id="prox-list"></div>
@@ -587,6 +588,7 @@ const A=RAW.annual, C=RAW.current, t=A.tot, ir=A.irpfm;
 const KEY='sistema_fin2026_v1';
 /* ===== VERSÃO DO PAINEL — atualizar a cada mudança (nº, data/hora e o que mudou) ===== */
 const VERSOES=[
+ {v:'2.16.2',em:'15/12/2026 19:50',mudou:['Prévia do mês seguinte: mostra o saldo trazido do mês atual (saldo em conta hoje, menos as contas ainda em aberto, mais as notas a receber) e quanto sobra ou falta depois dos custos previstos.']},
  {v:'2.16.1',em:'15/12/2026 19:40',mudou:['Retenção mensal de 10%: o aviso dizia que o IRRF pago em janeiro e abril, maior que os 10%, indicava outras retiradas pessoais. A diferença é multa e juros das guias pagas com atraso; o texto foi corrigido.']},
  {v:'2.16.0',em:'15/12/2026 19:50',mudou:['Novo atalho "🔮 Próximo mês" no menu VER: abre a prévia de custos do mês seguinte, com o nome do mês e o resumo por grupo (impostos, fixos, cartões e parcelas, total).','A prévia agora inclui o IRRF de 10% quando a retirada do mês passa de R$ 50 mil (é pago no mês seguinte).','Cartões: a prévia usa as compras e parcelas já lançadas para a fatura do mês seguinte, e passa a incluir os cartões adicionais (antes só aparecia o cartão principal). Cartão cancelado sem parcela no mês seguinte não entra.','DAS e demais valores previstos ficam marcados como "previsto" ou "estimativa".']},
  {v:'2.15.2',em:'09/12/2026 10:25',mudou:['Previsão do DAS: o painel confundia o DAS de novembro/2025 (pago em janeiro/2026) com o de novembro/2026 e mostrava R$ 9.772,66 como valor de documento. Agora confere o ano e a data do pagamento; sem guia, a previsão volta a ser calculada pelas notas emitidas']},
@@ -989,6 +991,16 @@ function renderProx(){const d=debitosFixosProx();const cur=S.proxCat||'Total';
  const em=document.getElementById('prox-mes');if(em)em.textContent=' — '+pm;
  const ek=document.getElementById('prox-kpis');if(ek){const K=[['Impostos',sub(['Impostos']),'DAS das notas deste mês, INSS, parcelamentos, IRRF','red'],['Fixos',sub(['Pró-labore','Plano de saúde','Empréstimos','Contador']),'pró-labore, plano, empréstimos, contador','navy'],['Cartões e parcelas',sub(['Cartão','Outros']),'faturas e compras parceladas já lançadas','navy'],['Total previsto',totAll,'a sair em '+pm,'red']];
    ek.innerHTML=K.map(x=>`<div class="kpi ${x[3]}"><div class="lbl">${x[0]}</div><div class="val hl">${brl0(x[1])}</div><div class="note">${x[2]}</div></div>`).join('');}
+ const es=document.getElementById('prox-saldo');if(es){const CT=getContas(),NT=getNotas(),ma=(C.mesref||'').split('/')[0];
+   const aberto=CT.filter(c=>!S.pagos[c.id]).reduce((a,c)=>a+c.valor,0),receber=NT.filter(n=>!S.recebidos[n.k]).reduce((a,n)=>a+n.liq,0),atr=atrasOpen().reduce((a,c)=>a+c.valor,0);
+   const traz=(+S.saldo||0)-aberto+receber,fim=traz-totAll,ln=(a,b,cl)=>`<div class="irline"><span>${a}</span><b class="${cl||''}">${b}</b></div>`;
+   es.innerHTML=`<div style="margin-top:12px;border:1px solid var(--line);border-radius:10px;padding:10px 14px"><div style="font-weight:800;color:var(--navy);margin-bottom:4px">Saldo trazido de ${ma} (previsto)</div>`
+    +ln('Saldo em conta hoje',brl(+S.saldo||0))+ln('− contas de '+ma+' ainda em aberto','− '+brl(aberto),'neg')+ln('+ notas de '+ma+' ainda a receber','+ '+brl(receber),'pos')
+    +`<div class="irline total"><span>= Saldo que entra em ${pm}</span><b class="${traz<0?'neg':''} hl">${brl(traz)}</b></div>`
+    +ln('− custos previstos de '+pm,'− '+brl(totAll),'neg')
+    +`<div class="irline total"><span>= ${fim<0?'Falta':'Sobra'} depois dos custos, antes de receber as notas de ${pm.split('/')[0]}</span><b class="${fim<0?'neg':'pos'} hl">${brl(fim)}</b></div>`
+    +`<div class="callout ${fim<0?'red':'green'}" style="margin-top:8px">${fim<0?'🔴 <b>Negativo:</b> o saldo que entra em '+pm+' não cobre os custos previstos. Faltam <b>'+brl(-fim)+'</b>, que precisam vir das notas recebidas em '+pm.split('/')[0]+'.':'🟢 <b>Positivo:</b> o saldo que entra em '+pm+' cobre os custos previstos e ainda sobram <b>'+brl(fim)+'</b>.'}</div>`
+    +(atr>0.005?`<div class="desc" style="margin-top:4px">Não desconta os impostos atrasados em aberto (${brl(atr)}) nem retiradas que você ainda fizer em ${ma}.</div>`:`<div class="desc" style="margin-top:4px">Não desconta retiradas que você ainda fizer em ${ma}.</div>`)+'</div>';}
  let btns=`<button class="mbtn ${cur==='Total'?'active':''}" onclick="setProxCat('Total')">Total · ${brl0(totAll)}</button>`;
  PROXCATS.forEach(cat=>{const arr=d[cat]||[];if(!arr.length)return;const sub=arr.reduce((a,c)=>a+c.valor,0);
    btns+=`<button class="mbtn ${cur===cat?'active':''}" onclick="setProxCat('${cat}')">${cat} · ${brl0(sub)}</button>`;});
