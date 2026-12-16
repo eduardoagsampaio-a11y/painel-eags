@@ -276,7 +276,7 @@ body.discreet .bar-fill{color:rgba(255,255,255,.30) !important}
  </div>
 
  <div class="section-title" id="fluxo">Fluxo de caixa — próximos 3 meses</div>
- <div class="card"><div class="desc">Projeção simplificada: saldo atual, menos os fixos do mês, mais a média de recebimentos do ano. Serve para antecipar meses apertados.</div><div id="fluxo3" style="margin-top:10px"></div></div>
+ <div class="card"><div class="desc">Projeção simplificada: saldo que entra no mês, mais a média de recebimentos, menos o que já se sabe que vai sair. O imposto só é certo no 1º mês (notas já emitidas); nos seguintes é estimado. Serve para antecipar meses apertados.</div><div id="fluxo3" style="margin-top:10px"></div></div>
 
  <div class="section-title" id="resumo">Resumo geral do ano</div>
  <div class="grid kpis" id="kpis-ano"></div>
@@ -589,6 +589,7 @@ const A=RAW.annual, C=RAW.current, t=A.tot, ir=A.irpfm;
 const KEY='sistema_fin2026_v1';
 /* ===== VERSÃO DO PAINEL — atualizar a cada mudança (nº, data/hora e o que mudou) ===== */
 const VERSOES=[
+ {v:'2.17.1',em:'16/12/2026 17:40',mudou:['Fluxo de caixa dos próximos 3 meses: o 2º e o 3º mês repetiam o custo do mês seguinte, com o DAS e o IRRF das notas e retiradas deste mês. Agora só o 1º mês usa imposto de notas reais; nos outros entram as contas que já se sabe (fixos, parcelas, cartão lançado) e o DAS aparece separado, como estimativa pela média de recebimentos.','A projeção parte do saldo que entra no mês seguinte (saldo de hoje − contas em aberto + notas a receber) e a média de recebimentos usa todos os meses fechados do ano.']},
  {v:'2.17.0',em:'15/12/2026 20:05',mudou:['Novo IMPOSTÔMETRO no topo do painel: total de imposto pago no ano e nos últimos 12 meses (o que saiu da conta + o ISS retido pelos clientes), com o percentual sobre o faturamento bruto e o detalhe mês a mês.']},
  {v:'2.16.2',em:'15/12/2026 19:50',mudou:['Prévia do mês seguinte: mostra o saldo trazido do mês atual (saldo em conta hoje, menos as contas ainda em aberto, mais as notas a receber) e quanto sobra ou falta depois dos custos previstos.']},
  {v:'2.16.1',em:'15/12/2026 19:40',mudou:['Retenção mensal de 10%: o aviso dizia que o IRRF pago em janeiro e abril, maior que os 10%, indicava outras retiradas pessoais. A diferença é multa e juros das guias pagas com atraso; o texto foi corrigido.']},
@@ -1063,12 +1064,22 @@ function renderIRRF(){const el=document.getElementById('irrf-body');if(!el)retur
    <div class="callout ${aRecolher>0?'red':'green'}">${aRecolher>0?'Falta recolher <b>'+brl0(aRecolher)+'</b> de IRRF — está lançado nos impostos atrasados.':'IRRF em dia nos meses fechados. 👍'}</div>`;}
 /* ---------- Fluxo de caixa 3 meses ---------- */
 function renderFluxo3(){const el=document.getElementById('fluxo3');if(!el)return;
- const d=debitosFixosProx();const fixos=PROXCATS.reduce((s,cat)=>s+(d[cat]||[]).reduce((a,c)=>a+c.valor,0),0);
- const mediaReceb=t.faturamento/7;const p=(C.mesref||'Agosto/2026').split('/');let idx=MFULL.indexOf(p[0]);let ano=+p[1]||2026;
- let saldo=S.saldo,html='<div class="grid" style="grid-template-columns:repeat(3,1fr);gap:12px">',neg=false;
- for(let k=1;k<=3;k++){let i=idx+k,y=ano;while(i>11){i-=12;y++;}saldo=saldo+mediaReceb-fixos;if(saldo<0)neg=true;
-   html+=`<div class="kpi ${saldo<0?'red':'navy'}"><div class="lbl">${MFULL[i]}/${y}</div><div class="val hl">${brl0(saldo)}</div><div class="note">+${brl0(mediaReceb)} receb · −${brl0(fixos)} fixos</div></div>`;}
- html+='</div><div class="callout '+(neg?'red':'green')+'" style="margin-top:12px">'+(neg?'⚠ Algum mês projetado fica <b>negativo</b> — antecipe recebimentos ou reprograme pagamentos.':'Projeção positiva nos 3 meses.')+' Base: média de recebimentos ('+brl0(mediaReceb)+'/mês) − fixos ('+brl0(fixos)+'/mês).</div>';
+ const d=debitosFixosProx();const tot1=PROXCATS.reduce((s,cat)=>s+(d[cat]||[]).reduce((a,c)=>a+c.valor,0),0);
+ /* média de recebimentos: meses já fechados do ano */
+ let mediaReceb=t.faturamento/7;try{const fe=mesesTodos().filter(m=>!m.estimativa&&m.mes!==mesKeyCorrente()&&(+m.entradas||0)>0);if(fe.length)mediaReceb=fe.reduce((s,m)=>s+(+m.entradas||0),0)/fe.length;}catch(e){}
+ /* o que se repete com certeza (sem DAS, sem IRRF, sem cartão e sem parcelas — esses dependem do mês) */
+ let rep=0;PROXCATS.forEach(cat=>{if(cat==='Cartão')return;(d[cat]||[]).forEach(c=>{if(c.id==='das_estimado'||c.id==='irrf_prox')return;if((S.contasExtra||[]).some(x=>x.id===c.id&&x.parc))return;rep+=c.valor;});});
+ const parcK=k=>{let v=0;(S.contasExtra||[]).forEach(x=>{if(x.parc&&!S.removidosC[x.id]&&x.parc.atual+k<=x.parc.n)v+=_parcVal(x,x.parc.atual+k);});
+   const ym=_ymAtual()+k;_cartoesLista().forEach(c=>{v+=_comprasCartaoMes(c.id,ym).reduce((a,o)=>a+o.v,0);});return v;};
+ let aq={efe:0.106,iss:0};try{aq=aliqComp(mesKeyCorrente());}catch(e){}
+ const dasEst=mediaReceb*Math.max(0,aq.efe-aq.iss);
+ const CT=getContas(),NT=getNotas();const aberto=CT.filter(c=>!S.pagos[c.id]).reduce((a,c)=>a+c.valor,0),receber=NT.filter(n=>!S.recebidos[n.k]).reduce((a,n)=>a+n.liq,0);
+ const p=(C.mesref||'Agosto/2026').split('/');let idx=MFULL.indexOf(p[0]);let ano=+p[1]||2026;
+ let saldo=(+S.saldo||0)-aberto+receber,html='<div class="grid" style="grid-template-columns:repeat(3,1fr);gap:12px">',neg=false;
+ for(let k=1;k<=3;k++){let i=idx+k,y=ano;while(i>11){i-=12;y++;}
+   const certos=(k===1?tot1:rep+parcK(k)),est=(k===1?0:dasEst),sai=certos+est;saldo=saldo+mediaReceb-sai;if(saldo<0)neg=true;
+   html+=`<div class="kpi ${saldo<0?'red':'navy'}"><div class="lbl">${MFULL[i]}/${y}</div><div class="val hl">${brl0(saldo)}</div><div class="note">+${brl0(mediaReceb)} receb. (média)<br>−${brl0(certos)} ${k===1?'custos já previstos (impostos das notas de '+p[0]+' incluídos)':'contas que já se sabe (fixos, parcelas, cartão lançado)'}${est>0?'<br>−'+brl0(est)+' DAS <span class="tag est">estimado pela média</span>':''}</div></div>`;}
+ html+='</div><div class="callout '+(neg?'red':'green')+'" style="margin-top:12px">'+(neg?'⚠ Algum mês projetado fica <b>negativo</b> — antecipe recebimentos ou reprograme pagamentos.':'Projeção positiva nos 3 meses.')+' Parte do saldo que entra no mês seguinte (saldo de hoje − contas em aberto + notas a receber). Só o 1º mês tem imposto calculado sobre notas reais; nos outros dois o DAS é uma <b>estimativa</b> (média de recebimentos de '+brl0(mediaReceb)+'/mês × '+((Math.max(0,aq.efe-aq.iss))*100).toFixed(2).replace('.',',')+'%), porque as notas ainda não foram emitidas. IRRF sobre retirada só entra quando a retirada acontece.</div>';
  el.innerHTML=html;}
 /* ---------- Simulador PF ---------- */
 function simularPF(){const el=document.getElementById('sim-res');if(!el)return;const inp=document.getElementById('sim-pf');const v=parseBR(inp.value)||0;
